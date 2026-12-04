@@ -11,7 +11,7 @@ window.ZumiWorkspace = function({state,$,isBusy,choosePage,renderStage,onTabChan
   if(['text','translate','clean'].includes(saved?.activeTab))activeTab=saved.activeTab;
  }catch{}
  function save(){
-  try{localStorage.setItem(storageKey,JSON.stringify({...panels,activeTab}));$('windowSaveStatus').textContent='Preferencias guardadas en este navegador.';}
+  try{localStorage.setItem(storageKey,JSON.stringify({...panels,activeTab}));$('windowSaveStatus').textContent='Preferencias guardadas en este dispositivo.';}
   catch{$('windowSaveStatus').textContent='Vista aplicada. No se pudo guardar la preferencia; puedes volver a elegirla desde Ventana.';}
  }
  function tabs(){

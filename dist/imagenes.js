@@ -8,7 +8,7 @@ window.ZumiImages=function({state,$,page,clean,link,runTask,tell,download,safeNa
  function open(){if(isBusy())return;if(!state.pages.length)return tell('Carga imágenes primero.');update();$('imageExportDialog').showModal();}
  $('exportImages').onclick=open;$('cleanExportImages').onclick=open;$('imageFormat').onchange=update;$('jpgQuality').oninput=update;
  async function blobFor(p,o){const c=await clean.compose(p);try{const g=c.getContext('2d');if(o.format==='jpeg'){g.globalCompositeOperation='destination-over';g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='source-over';}
-   const blob=await new Promise(resolve=>c.toBlob(resolve,o.format==='png'?'image/png':'image/jpeg',o.quality));if(!blob||!blob.size||blob.type!==(o.format==='png'?'image/png':'image/jpeg'))throw Error('El navegador no pudo exportar '+p.filename+' a tamaño completo. Guarda el proyecto y prueba en escritorio.');return blob;
+   const blob=await new Promise(resolve=>c.toBlob(resolve,o.format==='png'?'image/png':'image/jpeg',o.quality));if(!blob||!blob.size||blob.type!==(o.format==='png'?'image/png':'image/jpeg'))throw Error('El dispositivo no pudo exportar '+p.filename+' a tamaño completo. Guarda el proyecto y prueba en escritorio.');return blob;
   }finally{c.width=c.height=0;}
  }
  async function build(o,onImage=()=>{}){const selected=targets(o),filenames=names(selected,o.format),all=exportCoordinates(),coords=[],images=[];

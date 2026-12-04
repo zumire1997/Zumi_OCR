@@ -481,7 +481,7 @@
     state.prefixes=structuredClone(items);
     state.defaultPrefix=active.defaultPrefix||'';
     const stored=persist();render();changed();onConfigChanged();dialog.close();
-    tell(stored?'Carpeta «'+active.name+'» y prefijos guardados. Elige el nombre en cada globo; su código se añade al exportar.':'Prefijos aplicados. Guarda el proyecto para conservarlos: el navegador no permitió guardar la preferencia.');
+    tell(stored?'Carpeta «'+active.name+'» y prefijos guardados. Elige el nombre en cada globo; su código se añade al exportar.':'Prefijos aplicados. Guarda el proyecto para conservarlos: el dispositivo no permitió guardar la preferencia.');
    }catch(e){$('prefixError').textContent=e.message;}
   };
   function syncFromExternal(rawPrefixes,folderName=''){

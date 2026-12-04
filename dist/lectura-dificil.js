@@ -257,7 +257,7 @@ window.ZumiVision=function({$,page,selectedBoxes,checkpoint,render,changed,tell,
  $('forgetVisionKey').onclick=()=>{const key=$('visionKey').value;$('visionKey').value='';if($('apiKey').value===key)$('apiKey').value='';message('Clave de lectura borrada de esta sesión.');};
  async function copyCanvasToClipboard(){
   if(!canvas)throw new Error('Abre primero una caja o mosaico.');
-  if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('Este navegador no permite copiar imágenes; usa Descargar recorte.');
+  if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('Este dispositivo no permite copiar imágenes; usa Descargar recorte.');
   await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(resolve=>canvas.toBlob(resolve,'image/png'))})]);
  }
  if($('copyAndOpenLens'))$('copyAndOpenLens').onclick=async()=>{
@@ -269,7 +269,7 @@ window.ZumiVision=function({$,page,selectedBoxes,checkpoint,render,changed,tell,
    message('Recorte copiado y Google Lens abierto. Solo pulsa Ctrl+V en Lens y pega el texto abajo.');
   }catch(e){message(e.message||'No se pudo abrir Lens. Usa Solo copiar o Descargar.',true);}
  };
- $('copyVisionCrop').onclick=async()=>{try{if(!canvas)throw new Error('Abre primero una caja o mosaico.');if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('Este navegador no permite copiar imágenes; usa Descargar imagen.');await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(resolve=>canvas.toBlob(resolve,'image/png'))})]);message(target?.mode==='batch'?'Mosaico copiado. Pégalo en Google Lens (Ctrl+V), copia todo el texto y pégalo abajo.':'Recorte copiado. Pégalo en Lens o en tu IA.');}catch(e){message(e.message||'No se pudo copiar. Usa Descargar.',true);}};
+ $('copyVisionCrop').onclick=async()=>{try{if(!canvas)throw new Error('Abre primero una caja o mosaico.');if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('Este dispositivo no permite copiar imágenes; usa Descargar imagen.');await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(resolve=>canvas.toBlob(resolve,'image/png'))})]);message(target?.mode==='batch'?'Mosaico copiado. Pégalo en Google Lens (Ctrl+V), copia todo el texto y pégalo abajo.':'Recorte copiado. Pégalo en Lens o en tu IA.');}catch(e){message(e.message||'No se pudo copiar. Usa Descargar.',true);}};
  $('downloadVisionCrop').onclick=()=>{if(canvas&&target){const suffix=target.mode==='batch'?'_Mosaico_Lens.png':'_'+target.id+'_Recorte.png';const filename=safeName(target.filename.replace(/\.[^.]+$/,'')+suffix);canvas.toBlob(blob=>{if(blob)download(blob,filename);},'image/png');}};
  method();refresh();return {open,refresh,oneLine,parseBatchText,buildMosaic};
 };

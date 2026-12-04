@@ -180,7 +180,7 @@ window.ZumiClean=function({state,$,page,checkpoint,render,renderOverlay,changed,
  async function compose(p,region={x:0,y:0,w:p.width,h:p.height}){
   if(!p?.blob||!p.image)throw Error('Falta la imagen original de '+p.filename+'.');
   const c=document.createElement('canvas');c.width=region.w;c.height=region.h;const ctx=c.getContext('2d',{willReadFrequently:true});
-  try{if(!ctx)throw Error('La página supera el tamaño de imagen admitido por el navegador.');ctx.drawImage(p.image,region.x,region.y,region.w,region.h,0,0,region.w,region.h);ctx.save();ctx.translate(-region.x,-region.y);
+  try{if(!ctx)throw Error('La página supera el tamaño de imagen admitido por el dispositivo.');ctx.drawImage(p.image,region.x,region.y,region.w,region.h,0,0,region.w,region.h);ctx.save();ctx.translate(-region.x,-region.y);
    for(const e of p.cleanEdits||[]){if(e.x+e.w<region.x||e.y+e.h<region.y||e.x>region.x+region.w||e.y>region.y+region.h)continue;if(e.kind==='ai')ctx.drawImage(await image(e.dataURL),e.x,e.y,e.w,e.h);else drawShape(ctx,e,e.color);}ctx.restore();return c;
   }catch(e){c.width=c.height=0;throw e;}
  }
@@ -205,10 +205,10 @@ window.ZumiClean=function({state,$,page,checkpoint,render,renderOverlay,changed,
  $('aiClean').onclick=ai;
  $('applyCleanPreview').onclick=()=>{if(preview&&preview.pageId===page()?.id){const edit=preview.edit;$('cleanPreviewDialog').close();apply(edit);}else $('cleanPreviewDialog').close();};
  $('cleanPreviewDialog').addEventListener('close',()=>{preview=null;$('cleanBefore').removeAttribute('src');$('cleanAfter').removeAttribute('src');});
- async function modelStatus(){const has=Boolean(await ZumiLama.stored());$('lamaStatus').textContent=has?'Modelo disponible en este navegador.':'Modelo opcional: 206 MB. La limpieza se procesa en tu dispositivo.';$('forgetLama').disabled=!has;}
+ async function modelStatus(){const has=Boolean(await ZumiLama.stored());$('lamaStatus').textContent=has?'Modelo disponible en este dispositivo.':'Modelo opcional: 206 MB. La limpieza se procesa en tu dispositivo.';$('forgetLama').disabled=!has;}
  $('setupLama').onclick=async()=>{await modelStatus();$('lamaDialog').showModal();};
  $('downloadLama').onclick=()=>{$('lamaDialog').close();runTask(async()=>{const saved=await ZumiLama.download(tell);tell(saved?'Manga LaMa listo. Marca una zona y pulsa Limpiar con IA.':'Modelo listo para esta sesión. No hubo espacio para recordarlo; puedes guardarlo como archivo .onnx.');});};
- $('openLama').onclick=()=>$('lamaInput').click();$('lamaInput').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;$('lamaDialog').close();runTask(async()=>{const saved=await ZumiLama.install(file,tell);tell(saved?'Modelo guardado. Pulsa Limpiar con IA para usarlo.':'Modelo listo para esta sesión; no hubo espacio para guardarlo en el navegador.');});};
+ $('openLama').onclick=()=>$('lamaInput').click();$('lamaInput').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;$('lamaDialog').close();runTask(async()=>{const saved=await ZumiLama.install(file,tell);tell(saved?'Modelo guardado. Pulsa Limpiar con IA para usarlo.':'Modelo listo para esta sesión; no hubo espacio para guardarlo en el dispositivo.');});};
  $('forgetLama').onclick=async()=>{try{await ZumiLama.forget();await modelStatus();}catch(e){$('lamaStatus').textContent=e.message;}};
  document.querySelectorAll('[data-clean-close]').forEach(b=>b.onclick=()=>$(b.dataset.cleanClose).close());
  async function readEdits(raw,p){if(raw===undefined)return [];if(!Array.isArray(raw)||raw.length>2000)throw Error('Limpieza inválida.');const out=[];for(const value of raw){const e=structuredClone(value);if(!e||!['ai','fill'].includes(e.kind)||!['x','y','w','h'].every(k=>Number.isFinite(e[k]))||e.x<0||e.y<0||e.w<1||e.h<1||p.width&&(e.x+e.w>p.width||e.y+e.h>p.height))throw Error('Coordenadas de limpieza inválidas.');

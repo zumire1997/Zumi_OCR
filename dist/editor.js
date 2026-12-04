@@ -386,7 +386,7 @@ function connectionInfo(message,attempts=[]){const panel=$('connectionInfo');pan
 async function fetchLocal(route,options={},timeout=15000,origin=localURL()){
  const controller=new AbortController();aborter=controller;const timer=setTimeout(()=>controller.abort(),timeout);
  try{const r=await fetch(origin+route,{...options,signal:controller.signal});if(!r.ok){let detail;try{const body=await r.json();detail=body.error;}catch{}const e=new Error('Ollama respondió '+r.status+(detail?': '+String(detail).slice(0,160):''));e.code='HTTP_'+r.status;throw e;}try{return await r.json();}catch{const e=new Error('La dirección respondió, pero no devolvió datos JSON de Ollama.');e.code='INVALID_RESPONSE';throw e;}}
- catch(e){if(cancelled)throw new Error('Operación detenida.');if(e.name==='AbortError'){const error=new Error(route==='/api/tags'?'El servidor no respondió a tiempo.':'El modelo tardó demasiado en traducir.');error.code='TIMEOUT';throw error;}if(e instanceof TypeError){const error=new Error('Sin respuesta del navegador: servidor inaccesible, permiso de red local o bloqueo CORS.');error.code='NETWORK';throw error;}throw e;}
+ catch(e){if(cancelled)throw new Error('Operación detenida.');if(e.name==='AbortError'){const error=new Error(route==='/api/tags'?'El servidor no respondió a tiempo.':'El modelo tardó demasiado en traducir.');error.code='TIMEOUT';throw error;}if(e instanceof TypeError){const error=new Error('Sin respuesta del dispositivo: servidor inaccesible, permiso de red local o bloqueo CORS.');error.code='NETWORK';throw error;}throw e;}
  finally{clearTimeout(timer);if(aborter===controller)aborter=null;}
 }
 async function connect(){await runTask(async()=>{
