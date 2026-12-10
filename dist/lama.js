@@ -1,12 +1,13 @@
 'use strict';
 window.ZumiLama=(()=>{
  const root=new URL('.',document.currentScript.src),url='https://huggingface.co/ogkalu/lama-manga-onnx-dynamic/resolve/main/lama-manga-dynamic.onnx';
- const bytes=206291843,sha256='de31ffa5ba26916b8ea35319f6c12151ff9654d4261bccf0583a69bb095315f9';
- let model=null,worker=null,workerURL=null,controller=null,epoch=0,next=0;const pending=new Map(),loads=new Map();
+ const bytes=206291843,sha256='de31ffa5ba26916b8ea35319f6c12151ff9654d4261bccf0583a69bb095315f9',IDLE_MS=45000;
+ let model=null,worker=null,workerURL=null,controller=null,idleTimer=null,epoch=0,next=0;const pending=new Map(),loads=new Map();
  async function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('zumi-lama-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('models');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
  async function cache(action,value){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction('models',action==='get'?'readonly':'readwrite'),s=tx.objectStore('models'),r=action==='get'?s.get(sha256):action==='put'?s.put(value,sha256):s.delete(sha256);let result;r.onsuccess=()=>result=r.result;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{d.close();}}
  async function stored(){if(model)return model;try{const v=await cache('get');if(v instanceof Blob&&v.size===bytes)model=v;}catch{}return model;}
- function cancel(message='Operación detenida.'){epoch++;controller?.abort();controller=null;worker?.terminate();worker=null;if(workerURL)URL.revokeObjectURL(workerURL);workerURL=null;for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(message));}pending.clear();}
+ function release(){clearTimeout(idleTimer);idleTimer=null;if(pending.size||controller)return;worker?.terminate();worker=null;if(workerURL)URL.revokeObjectURL(workerURL);workerURL=null;}
+ function cancel(message='Operación detenida.'){clearTimeout(idleTimer);idleTimer=null;epoch++;controller?.abort();controller=null;worker?.terminate();worker=null;if(workerURL)URL.revokeObjectURL(workerURL);workerURL=null;for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(message));}pending.clear();}
  async function install(blob,onStatus=()=>{}){
   const e=epoch;if(blob.size!==bytes)throw Error('Modelo incompatible. Elige lama-manga-dynamic.onnx (206 MB).');
   onStatus('Comprobando el modelo…');const data=await blob.arrayBuffer();if(e!==epoch)throw Error('Operación detenida.');
@@ -36,6 +37,28 @@ window.ZumiLama=(()=>{
   worker.onerror=e=>{e.preventDefault();cancel('El motor de limpieza no pudo continuar. Cierra otras pestañas, vuelve a abrir Zumi y prueba una zona más pequeña.');};
   try{await rpc('init',{wasm,model:buffer,mjs:window.ZUMI_PADDLE_MODULE_URL},[wasm,buffer]);}catch(e){cancel();throw e;}
  }
- async function clean(image,mask,onStatus=()=>{}){try{await ready(onStatus);onStatus('Limpiando la zona con Manga LaMa…');const a=image.data.buffer,b=mask.data.buffer;return await rpc('clean',{width:image.width,height:image.height,pixels:a,mask:b},[a,b]);}finally{cancel();}}
- return {stored,install,download,cancel,clean,url,sha256,bytes,forget:async()=>{cancel();model=null;await cache('delete');}};
+ async function clean(image,mask,onStatus=()=>{}){
+  clearTimeout(idleTimer);idleTimer=null;
+  const reused=Boolean(worker),runEpoch=epoch;
+  try{
+   await ready(onStatus);onStatus('Limpiando la zona con Manga LaMa…');
+   const a=reused?image.data.slice().buffer:image.data.buffer;
+   const b=reused?mask.data.slice().buffer:mask.data.buffer;
+   const res=await rpc('clean',{width:image.width,height:image.height,pixels:a,mask:b},[a,b]);
+   if(runEpoch===epoch)idleTimer=setTimeout(release,IDLE_MS);
+   return res;
+  }catch(e){
+   const aborted=runEpoch!==epoch||String(e?.message||'').includes('detenida');
+   cancel();
+   if(reused&&!aborted){
+    await ready(onStatus);onStatus('Limpiando la zona con Manga LaMa…');
+    const a=image.data.buffer,b=mask.data.buffer;
+    const res=await rpc('clean',{width:image.width,height:image.height,pixels:a,mask:b},[a,b]);
+    idleTimer=setTimeout(release,IDLE_MS);
+    return res;
+   }
+   throw e;
+  }
+ }
+ return {stored,install,download,cancel,release,clean,url,sha256,bytes,forget:async()=>{cancel();model=null;await cache('delete');}};
 })();

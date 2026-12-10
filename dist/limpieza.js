@@ -185,21 +185,164 @@ window.ZumiClean=function({state,$,page,checkpoint,render,renderOverlay,changed,
   }catch(e){c.width=c.height=0;throw e;}
  }
  function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+ function histMedian(hist,total){
+  let acc=0,half=(total+1)>>1;
+  for(let v=0;v<256;v++){acc+=hist[v];if(acc>=half)return v;}
+  return 255;
+ }
+ function buildSmartMask(before,region,mask,pageW,pageH,lamaScale){
+  const rw=region.w,rh=region.h;
+  const mScale=Math.min(1,640/Math.max(rw,rh));
+  const mw=Math.max(1,Math.round(rw*mScale)),mh=Math.max(1,Math.round(rh*mScale)),N=mw*mh;
+  const workImg=canvas(mw,mh),workMask=canvas(mw,mh);
+  let lamaCanvas=null,alphaCanvas=null;
+  try{
+   const wig=workImg.getContext('2d',{willReadFrequently:true});
+   wig.drawImage(before,0,0,mw,mh);
+   const img=wig.getImageData(0,0,mw,mh).data;
+   const wmg=workMask.getContext('2d',{willReadFrequently:true});
+   wmg.scale(mw/rw,mh/rh);wmg.translate(-region.x,-region.y);drawShape(wmg,mask,'white');
+   const md=wmg.getImageData(0,0,mw,mh).data;
+   const base=new Uint8Array(N),dist=new Int16Array(N);dist.fill(-1);
+   const q=new Int32Array(N);let head=0,tail=0;
+   for(let i=0;i<N;i++){if(md[i*4+3]>64){base[i]=1;dist[i]=0;q[tail++]=i;}}
+   const isBrush=mask.shape==='brush';
+   const brushPx=isBrush?Math.max(4,mask.size*mScale):12*mScale;
+   const seedR=isBrush?Math.max(2,Math.min(5,Math.round(3*mScale))):Math.max(1,Math.round(2*mScale));
+   const maxReach=isBrush?Math.max(36,Math.min(56,Math.round(Math.max(36,brushPx*2.2)))):Math.max(14,Math.min(26,Math.round(18*mScale)));
+   const minLamaDilate=Math.ceil(3/(Math.max(0.1,lamaScale)/mScale));
+   const dilateR=isBrush?Math.max(7,minLamaDilate,Math.min(13,Math.round(Math.max(8,brushPx*0.35)))):Math.max(4,minLamaDilate,Math.min(8,Math.round(5*mScale)));
+   const ringMin=Math.max(6,seedR+3),ringMax=Math.max(ringMin+16,Math.min(36,ringMin+22));
+   const maxDist=Math.max(maxReach+2,ringMax);
+   while(head<tail){
+    const idx=q[head++],d=dist[idx];if(d>=maxDist)continue;
+    const nd=d+1,x=idx%mw,y=(idx-x)/mw;
+    if(x>0&&dist[idx-1]===-1){dist[idx-1]=nd;q[tail++]=idx-1;}
+    if(x+1<mw&&dist[idx+1]===-1){dist[idx+1]=nd;q[tail++]=idx+1;}
+    if(y>0&&dist[idx-mw]===-1){dist[idx-mw]=nd;q[tail++]=idx-mw;}
+    if(y+1<mh&&dist[idx+mw]===-1){dist[idx+mw]=nd;q[tail++]=idx+mw;}
+   }
+   const histR=new Uint32Array(256),histG=new Uint32Array(256),histB=new Uint32Array(256);
+   let ringCount=0;
+   for(let i=0;i<N;i++){
+    if(dist[i]>=ringMin&&dist[i]<=ringMax){
+     const o=i*4;histR[img[o]]++;histG[img[o+1]]++;histB[img[o+2]]++;ringCount++;
+    }
+   }
+   let bgR=255,bgG=255,bgB=255,bgSpread=0;
+   if(ringCount>0){
+    bgR=histMedian(histR,ringCount);bgG=histMedian(histG,ringCount);bgB=histMedian(histB,ringCount);
+    const histDev=new Uint32Array(256);
+    for(let i=0;i<N;i++){
+     if(dist[i]>=ringMin&&dist[i]<=ringMax){
+      const o=i*4,dev=Math.min(255,Math.round((Math.abs(img[o]-bgR)+Math.abs(img[o+1]-bgG)+Math.abs(img[o+2]-bgB))/3));
+      histDev[dev]++;
+     }
+    }
+    bgSpread=histMedian(histDev,ringCount);
+   }
+   const uniformBg=bgSpread<24;
+   const inkThresh3=Math.round((uniformBg?Math.max(34,bgSpread*2.6+22):Math.max(68,bgSpread*2.3+28))*3);
+   const inkFollow3=Math.round(Math.max(24,(inkThresh3/3)*0.72)*3);
+   const stepTol3=(uniformBg?68:34)*3;
+   const seen=new Uint8Array(N),absorbed=new Uint8Array(N),cq=new Int32Array(N);
+   const maxCompPx=Math.min(Math.floor(N*0.28),uniformBg?22000:4500);
+   const edgeL=region.x<=0,edgeR=region.x+rw>=pageW,edgeT=region.y<=0,edgeB=region.y+rh>=pageH;
+   for(let i=0;i<N;i++){
+    if(dist[i]<0||dist[i]>seedR||seen[i])continue;
+    const o0=i*4;
+    if(Math.abs(img[o0]-bgR)+Math.abs(img[o0+1]-bgG)+Math.abs(img[o0+2]-bgB)<inkThresh3)continue;
+    seen[i]=1;let cHead=0,cTail=0,escaped=false;cq[cTail++]=i;
+    while(cHead<cTail){
+     const ci=cq[cHead++],cx=ci%mw,cy=(ci-cx)/mw,co=ci*4,cr=img[co],cg=img[co+1],cb=img[co+2];
+     for(let dy=-1;dy<=1;dy++){
+      const ny=cy+dy;if(ny<0||ny>=mh)continue;
+      const row=ny*mw;
+      for(let dx=-1;dx<=1;dx++){
+       if(!dx&&!dy)continue;
+       const nx=cx+dx;if(nx<0||nx>=mw)continue;
+       const ni=row+nx;if(seen[ni])continue;
+       const no=ni*4,nr=img[no],ng=img[no+1],nb=img[no+2];
+       if(Math.abs(nr-bgR)+Math.abs(ng-bgG)+Math.abs(nb-bgB)<inkFollow3)continue;
+       if(Math.abs(nr-cr)+Math.abs(ng-cg)+Math.abs(nb-cb)>stepTol3)continue;
+       const hitsInner=(nx<=1&&!edgeL)||(nx>=mw-2&&!edgeR)||(ny<=1&&!edgeT)||(ny>=mh-2&&!edgeB);
+       if(hitsInner||dist[ni]<0||dist[ni]>maxReach||cTail>=maxCompPx){escaped=true;seen[ni]=1;continue;}
+       seen[ni]=1;cq[cTail++]=ni;
+      }
+     }
+    }
+    if(!escaped){for(let k=0;k<cTail;k++)absorbed[cq[k]]=1;}
+   }
+   const INF=30000,ch=new Int16Array(N);
+   for(let i=0;i<N;i++)ch[i]=(base[i]|absorbed[i])?0:INF;
+   for(let y=0;y<mh;y++){
+    const row=y*mw,prev=row-mw;
+    for(let x=0;x<mw;x++){
+     const i=row+x;let v=ch[i];if(!v)continue;
+     if(x>0&&ch[i-1]+2<v)v=ch[i-1]+2;
+     if(y>0){
+      if(ch[prev+x]+2<v)v=ch[prev+x]+2;
+      if(x>0&&ch[prev+x-1]+3<v)v=ch[prev+x-1]+3;
+      if(x+1<mw&&ch[prev+x+1]+3<v)v=ch[prev+x+1]+3;
+     }
+     ch[i]=v;
+    }
+   }
+   for(let y=mh-1;y>=0;y--){
+    const row=y*mw,next=row+mw;
+    for(let x=mw-1;x>=0;x--){
+     const i=row+x;let v=ch[i];if(!v)continue;
+     if(x+1<mw&&ch[i+1]+2<v)v=ch[i+1]+2;
+     if(y+1<mh){
+      if(ch[next+x]+2<v)v=ch[next+x]+2;
+      if(x+1<mw&&ch[next+x+1]+3<v)v=ch[next+x+1]+3;
+      if(x>0&&ch[next+x-1]+3<v)v=ch[next+x-1]+3;
+     }
+     ch[i]=v;
+    }
+   }
+   const outer=dilateR*2,feather=Math.max(2,Math.min(4,Math.floor(dilateR/2))),inner=(dilateR-feather)*2,range=Math.max(1,outer-inner);
+   lamaCanvas=canvas(mw,mh);const lg=lamaCanvas.getContext('2d'),lImg=lg.createImageData(mw,mh),ld=lImg.data;
+   alphaCanvas=canvas(mw,mh);const ag=alphaCanvas.getContext('2d'),aImg=ag.createImageData(mw,mh),ad=aImg.data;
+   for(let i=0;i<N;i++){
+    const d=ch[i];if(d>outer)continue;
+    const o=i*4;
+    ld[o]=ld[o+1]=ld[o+2]=ld[o+3]=255;
+    ad[o]=ad[o+1]=ad[o+2]=255;
+    if(d<=inner)ad[o+3]=255;
+    else{const t=1-(d-inner)/range;ad[o+3]=Math.round(255*t*t*(3-2*t));}
+   }
+   lg.putImageData(lImg,0,0);ag.putImageData(aImg,0,0);
+   return {lamaCanvas,alphaCanvas};
+  }finally{workImg.width=workImg.height=workMask.width=workMask.height=0;}
+ }
  async function ai(){if(!draft||isBusy())return;if(!await ZumiLama.stored()){await modelStatus();$('lamaDialog').showModal();return;}
   const p=page(),mask=structuredClone(draft);await runTask(async()=>{await releaseOCR();if(isCancelled())return;
-   const pad=32,x=Math.max(0,mask.x-pad),y=Math.max(0,mask.y-pad),region={x,y,w:Math.min(p.width-x,mask.w+pad+(mask.x-x)),h:Math.min(p.height-y,mask.h+pad+(mask.y-y))};
+   const span=Math.max(mask.w,mask.h);
+   const pad=span>380?64:Math.max(80,Math.min(136,Math.round(span*0.5)));
+   const x=Math.max(0,mask.x-pad),y=Math.max(0,mask.y-pad),region={x,y,w:Math.min(p.width-x,mask.w+pad+(mask.x-x)),h:Math.min(p.height-y,mask.h+pad+(mask.y-y))};
    const scale=Math.min(1,512/Math.max(region.w,region.h)),sw=Math.max(1,Math.round(region.w*scale)),sh=Math.max(1,Math.round(region.h*scale)),w=Math.ceil(sw/64)*64,h=Math.ceil(sh/64)*64;
-   let before,small,maskSmall,result,patch,previewAfter,maskFull;
-   try{before=await compose(p,region);small=canvas(w,h);const g=small.getContext('2d',{willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,w,h);g.drawImage(before,0,0,sw,sh);
-    maskSmall=canvas(w,h);const mg=maskSmall.getContext('2d',{willReadFrequently:true});mg.scale(sw/region.w,sh/region.h);mg.translate(-x,-y);drawShape(mg,mask,'white');
-    const out=await ZumiLama.clean(g.getImageData(0,0,w,h),mg.getImageData(0,0,w,h),tell);if(isCancelled()||page()?.id!==p.id)return;
+   let before,small,maskSmall,result,patch,previewAfter,smart;
+   try{
+    before=await compose(p,region);
+    smart=buildSmartMask(before,region,mask,p.width,p.height,scale);
+    small=canvas(w,h);const g=small.getContext('2d',{willReadFrequently:true});
+    g.drawImage(before,0,0,sw,sh);
+    if(w>sw)g.drawImage(before,region.w-1,0,1,region.h,sw,0,w-sw,sh);
+    if(h>sh)g.drawImage(before,0,region.h-1,region.w,1,0,sh,sw,h-sh);
+    if(w>sw&&h>sh)g.drawImage(before,region.w-1,region.h-1,1,1,sw,sh,w-sw,h-sh);
+    maskSmall=canvas(w,h);const mg=maskSmall.getContext('2d',{willReadFrequently:true});
+    mg.drawImage(smart.lamaCanvas,0,0,sw,sh);
+    const mImg=mg.getImageData(0,0,w,h),mData=mImg.data;
+    for(let i=0;i<mData.length;i+=4){const on=mData[i+3]>20;mData[i]=mData[i+1]=mData[i+2]=mData[i+3]=on?255:0;}
+    const out=await ZumiLama.clean(g.getImageData(0,0,w,h),mImg,tell);if(isCancelled()||page()?.id!==p.id)return;
     result=canvas(w,h);result.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(out.pixels),w,h),0,0);
     patch=canvas(region.w,region.h);const pg=patch.getContext('2d');pg.drawImage(result,0,0,sw,sh,0,0,region.w,region.h);
-    maskFull=canvas(region.w,region.h);const fg=maskFull.getContext('2d');fg.translate(-x,-y);drawShape(fg,mask,'white');pg.globalCompositeOperation='destination-in';pg.drawImage(maskFull,0,0);
+    pg.globalCompositeOperation='destination-in';pg.drawImage(smart.alphaCanvas,0,0,region.w,region.h);
     previewAfter=canvas(region.w,region.h);previewAfter.getContext('2d').drawImage(before,0,0);previewAfter.getContext('2d').drawImage(patch,0,0);
     preview={pageId:p.id,edit:{kind:'ai',...region,dataURL:patch.toDataURL('image/png')}};
     $('cleanBefore').src=before.toDataURL('image/png');$('cleanAfter').src=previewAfter.toDataURL('image/png');$('cleanPreviewDialog').showModal();tell('Vista previa lista. Aplica la limpieza si el resultado te sirve.');
-   }finally{for(const c of [before,small,maskSmall,result,patch,previewAfter,maskFull])if(c)c.width=c.height=0;}
+   }finally{for(const c of [before,small,maskSmall,result,patch,previewAfter,smart?.lamaCanvas,smart?.alphaCanvas])if(c)c.width=c.height=0;}
   });
  }
  $('aiClean').onclick=ai;
@@ -216,5 +359,5 @@ window.ZumiClean=function({state,$,page,checkpoint,render,renderOverlay,changed,
    else{if(!['rect','ellipse','brush'].includes(e.shape)||!/^#[0-9a-f]{6}$/i.test(e.color))throw Error('Relleno inválido.');if(e.shape==='brush'&&(!Number.isFinite(e.size)||e.size<2||e.size>200||!Array.isArray(e.points)||!e.points.length||e.points.length>5000||e.points.some(pt=>!Array.isArray(pt)||pt.length!==2||!pt.every(Number.isFinite)||pt[0]<0||pt[1]<0||p.width&&(pt[0]>p.width||pt[1]>p.height))))throw Error('Trazo inválido.');}out.push(e);
   }return out;
  }
- return {refresh,overlay,compose,readEdits,resetDraft,trimCache:()=>decoded.clear(),onTab:key=>{if(key==='clean')setMode('clean');else if(state.mode==='clean')setMode(matchMedia('(pointer:coarse)').matches&&$('panMode')?'pan':'select');refresh();}};
+ return {refresh,overlay,compose,readEdits,resetDraft,trimCache:()=>decoded.clear(),onTab:key=>{if(key==='clean')setMode('clean');else{if(state.mode==='clean')setMode(matchMedia('(pointer:coarse)').matches&&$('panMode')?'pan':'select');window.ZumiLama?.release?.();}refresh();}};
 };
