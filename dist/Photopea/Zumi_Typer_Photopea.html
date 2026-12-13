@@ -40,13 +40,19 @@
       --radius-lg: 8px;
       --shadow-pop: 0 12px 30px rgba(0, 0, 0, 0.58);
       --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --js-safe-top: 0px;
+      --js-safe-bottom: 0px;
+      --safe-top: max(env(safe-area-inset-top, 0px), var(--js-safe-top, 0px));
+      --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--js-safe-bottom, 0px));
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     html, body {
       height: 100%; width: 100%; overflow: hidden;
-      background: var(--bg-well); color: var(--text-main);
+      background: var(--bg-menubar); color: var(--text-main);
       font-family: var(--font-ui); font-size: 11.5px;
       line-height: 1.35;
       user-select: none; -webkit-font-smoothing: antialiased;
@@ -60,8 +66,11 @@
     .app-shell {
       display: flex; flex-direction: column;
       height: 100vh; height: 100dvh; width: 100vw; overflow: hidden;
-      background: var(--bg-well);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: var(--bg-menubar);
+      padding-top: var(--safe-top);
+      padding-right: var(--safe-right);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
     }
 
     /* ============================================================
@@ -1083,7 +1092,7 @@
        4. FX POPOVER (Capishot top-right floating popover)
        ============================================================ */
     .fx-popover {
-      position: fixed; top: 66px; right: 44px; width: 326px;
+      position: fixed; top: calc(66px + var(--safe-top)); right: 44px; width: 326px;
       background: #1f1f26; border: 1px solid var(--border-strong);
       border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
       z-index: 180; display: none; flex-direction: column; overflow: hidden;
@@ -1212,7 +1221,7 @@
     .export-presets-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 
     .toast-stack {
-      position: fixed; bottom: 34px; right: 44px; z-index: 320;
+      position: fixed; bottom: calc(34px + var(--safe-bottom)); right: 44px; z-index: 320;
       display: flex; flex-direction: column; gap: 5px; pointer-events: none;
     }
     .toast {
@@ -1319,18 +1328,23 @@
       transition: width 0.15s ease;
     }
 
-    .mobile-drawer-btns { display: none; gap: 3px; flex-shrink: 0; }
+    .mobile-drawer-btns { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; margin-right: 2px; }
 
     @media (max-width: 960px) {
+      .menubar { height: 34px; padding: 0 7px; gap: 6px; }
       .menubar-center { display: none; }
+      #badgeZumiOcrLink { display: none !important; }
+      #btnBackToZumiOcr { flex-shrink: 0; }
       .mobile-drawer-btns { display: inline-flex; }
       .menubar-left {
-        flex: 1; min-width: 0;
+        flex: 1; min-width: 0; gap: 3px;
         overflow-x: auto; overflow-y: hidden;
         scrollbar-width: none; -webkit-overflow-scrolling: touch;
       }
       .menubar-left::-webkit-scrollbar { display: none; }
-      .menubar-right { flex-shrink: 0; }
+      .menubar-right { flex-shrink: 0; gap: 4px; }
+      .menu-trigger { height: 26px; padding: 0 7px; flex-shrink: 0; }
+      .top-mini-btn { height: 26px; flex-shrink: 0; }
       .tool-rail, .right-icon-rail { z-index: 30; }
       .tool-rail-btn::after, .right-rail-btn::after { display: none !important; }
       #btnFloatLeft, #btnFloatRight { display: none; }
@@ -1501,8 +1515,8 @@
       .status-zoom-box button { width: 22px; }
       .status-zoom-val { min-width: 34px; padding: 0 3px; }
       .fx-popover {
-        top: 74px; left: 8px !important; right: 8px !important; width: auto;
-        max-height: 72dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+        top: calc(74px + var(--safe-top)); left: 8px !important; right: 8px !important; width: auto;
+        max-height: calc(72dvh - var(--safe-top)); overflow-y: auto; -webkit-overflow-scrolling: touch;
       }
       .modal-backdrop { padding: 8px; }
       .modal-card { max-height: 92dvh; }
@@ -1511,7 +1525,7 @@
       .modal-footer { padding: 8px 12px; flex-wrap: wrap; }
       .export-presets-row { grid-template-columns: repeat(2, 1fr); }
       .prop-grid { grid-template-columns: 1fr; }
-      .toast-stack { right: 10px; left: 10px; bottom: 34px; align-items: center; }
+      .toast-stack { right: 10px; left: 10px; bottom: calc(34px + var(--safe-bottom)); align-items: center; }
       .toast { max-width: 100%; }
       .raw-overlay-pill { top: 6px; right: 8px; left: 8px; justify-content: space-between; font-size: 10.5px; }
       .empty-canvas-card { width: calc(100% - 20px); max-width: 310px; padding: 16px 14px; }
@@ -1557,8 +1571,8 @@
         <span class="bridge-live-pill" id="badgeZumiOcrLink" hidden title="Conectado en vivo con Zumi OCR"><span class="bridge-dot"></span>Zumi OCR</span>
 
         <div class="mobile-drawer-btns">
-          <button class="top-mini-btn" id="btnToggleLeft" title="Panel TypeR"><i data-lucide="panel-left" width="13" height="13"></i></button>
-          <button class="top-mini-btn" id="btnToggleRight" title="Panel Capas"><i data-lucide="layers" width="13" height="13"></i></button>
+          <button class="top-mini-btn" id="btnToggleLeft" title="Mostrar / ocultar panel izquierdo (TypeR)"><i data-lucide="panel-left" width="13" height="13"></i></button>
+          <button class="top-mini-btn" id="btnToggleRight" title="Mostrar / ocultar panel derecho (Propiedades y Capas)"><i data-lucide="panel-right" width="13" height="13"></i></button>
         </div>
 
         <!-- Archivo -->
@@ -6666,23 +6680,12 @@
         const btnCollapse = $(collapseBtnId);
         const resizer = $(resizerId);
 
-        // Collapse / Expand
+        // Collapse / Expand (unified across desktop, landscape tablet, and mobile portrait)
         btnCollapse.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (window.innerWidth <= 960) {
-            if (typeof toggleMobilePanel === 'function') toggleMobilePanel(side);
-            return;
+          if (typeof togglePanelVisibility === 'function') {
+            togglePanelVisibility(side);
           }
-          if (panel.classList.contains('floating')) {
-            panel.classList.remove('floating');
-            panel.style.left = ''; panel.style.top = ''; panel.style.height = '';
-            btnFloat.classList.remove('active');
-          }
-          const isCollapsed = panel.classList.toggle('collapsed');
-          resizer.classList.toggle('hidden', isCollapsed);
-          btnCollapse.innerHTML = `<i data-lucide="${side === 'left' ? (isCollapsed ? 'panel-left-open' : 'panel-left-close') : (isCollapsed ? 'panel-right-open' : 'panel-right-close')}" width="13" height="13"></i>`;
-          if (window.lucide) window.lucide.createIcons();
-          setTimeout(resizeCanvas, 30);
         });
 
         // Float / Dock toggle
@@ -8494,7 +8497,10 @@
         } else if (sidebar.classList.contains('collapsed')) {
           sidebar.classList.remove('collapsed');
           $('resizerRight').classList.remove('hidden');
-          setTimeout(resizeCanvas, 30);
+          forceOpen = true;
+          if (typeof syncPanelToggleButtons === 'function') syncPanelToggleButtons();
+          requestAnimationFrame(() => resizeCanvas());
+          setTimeout(resizeCanvas, 40);
         }
         if (!forceOpen && state.rightTab === tab && !state.upperDrawerCollapsed) {
           state.upperDrawerCollapsed = true;
@@ -9523,6 +9529,39 @@
 
       $('btnExportPsd').addEventListener('click', exportPsd);
       $('btnSaveProject').addEventListener('click', saveProjectJson);
+      function setCollapseBtnSvg(btn, side, isOpen) {
+        if (!btn) return;
+        const sz = side === 'left' ? 12 : 14;
+        // Crisp inline SVGs (never vanish offline or when Lucide isn't re-invoked)
+        if (side === 'left') {
+          btn.innerHTML = isOpen
+            ? `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`
+            : `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>`;
+        } else {
+          btn.innerHTML = isOpen
+            ? `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m8 9 3 3-3 3"/></svg>`
+            : `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m10 15-3-3 3-3"/></svg>`;
+        }
+      }
+      function syncPanelToggleButtons() {
+        const ws = $('mainWorkspace');
+        const isMobile = window.innerWidth <= 960;
+        const leftOpen = isMobile
+          ? !!(ws && ws.classList.contains('mob-left-open'))
+          : !$('sidebarLeft').classList.contains('collapsed');
+        const rightOpen = isMobile
+          ? !!(ws && ws.classList.contains('mob-right-open'))
+          : !$('sidebarRight').classList.contains('collapsed');
+        $('btnToggleLeft').classList.toggle('active', leftOpen);
+        $('btnToggleRight').classList.toggle('active', rightOpen);
+        setCollapseBtnSvg($('btnCollapseLeft'), 'left', leftOpen);
+        setCollapseBtnSvg($('btnCollapseRight'), 'right', rightOpen);
+        if ($('btnCollapseRight')) {
+          $('btnCollapseRight').classList.toggle('active', !rightOpen);
+          $('btnCollapseRight').setAttribute('data-tip', rightOpen ? 'Ocultar panel derecho' : 'Mostrar panel derecho');
+          $('btnCollapseRight').title = rightOpen ? 'Ocultar panel derecho' : 'Mostrar panel derecho';
+        }
+      }
       function syncMobileSplitPanels(triggerResize = true) {
         const ws = $('mainWorkspace');
         if (!ws) return;
@@ -9530,8 +9569,7 @@
         const rightOpen = ws.classList.contains('mob-right-open');
         $('sidebarLeft').classList.toggle('mobile-open', leftOpen);
         $('sidebarRight').classList.toggle('mobile-open', rightOpen);
-        $('btnToggleLeft').classList.toggle('active', leftOpen);
-        $('btnToggleRight').classList.toggle('active', rightOpen);
+        syncPanelToggleButtons();
         if (triggerResize) {
           requestAnimationFrame(() => { resizeCanvas(); });
           setTimeout(() => { resizeCanvas(); }, 60);
@@ -9554,17 +9592,120 @@
         const cls = side === 'left' ? 'mob-left-open' : 'mob-right-open';
         setMobilePanelOpen(side, !ws.classList.contains(cls));
       }
+      function togglePanelVisibility(side) {
+        if (window.innerWidth <= 960) {
+          toggleMobilePanel(side);
+          return;
+        }
+        const panel = side === 'left' ? $('sidebarLeft') : $('sidebarRight');
+        const resizer = side === 'left' ? $('resizerLeft') : $('resizerRight');
+        const btnFloat = side === 'left' ? $('btnFloatLeft') : $('btnFloatRight');
+        if (!panel) return;
+        if (panel.classList.contains('floating')) {
+          panel.classList.remove('floating');
+          panel.style.left = ''; panel.style.top = ''; panel.style.height = '';
+          if (btnFloat) btnFloat.classList.remove('active');
+        }
+        const isCollapsed = panel.classList.toggle('collapsed');
+        if (resizer) resizer.classList.toggle('hidden', isCollapsed);
+        syncPanelToggleButtons();
+        requestAnimationFrame(() => { resizeCanvas(); });
+        setTimeout(() => { resizeCanvas(); }, 40);
+      }
       function resetMobileSplitPanels() {
         const ws = $('mainWorkspace');
         if (!ws) return;
-        if (!ws.classList.contains('mob-left-open') && !ws.classList.contains('mob-right-open')) return;
-        ws.classList.remove('mob-left-open', 'mob-right-open');
-        syncMobileSplitPanels(true);
+        if (ws.classList.contains('mob-left-open') || ws.classList.contains('mob-right-open')) {
+          ws.classList.remove('mob-left-open', 'mob-right-open');
+          $('sidebarLeft').classList.remove('mobile-open');
+          $('sidebarRight').classList.remove('mobile-open');
+          requestAnimationFrame(() => { resizeCanvas(); });
+          setTimeout(() => { resizeCanvas(); }, 60);
+        }
+        syncPanelToggleButtons();
       }
-      $('btnToggleLeft').addEventListener('click', () => toggleMobilePanel('left'));
-      $('btnToggleRight').addEventListener('click', () => toggleMobilePanel('right'));
+      $('btnToggleLeft').addEventListener('click', () => togglePanelVisibility('left'));
+      $('btnToggleRight').addEventListener('click', () => togglePanelVisibility('right'));
+      syncPanelToggleButtons();
+      function syncSafeAreaInsets() {
+        const root = document.documentElement;
+        let nativeTop = 0, nativeBottom = 0;
+        try {
+          const probe = document.createElement('div');
+          probe.style.cssText = 'position:fixed;top:-9999px;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+          document.body.appendChild(probe);
+          const cs = getComputedStyle(probe);
+          nativeTop = parseFloat(cs.paddingTop) || 0;
+          nativeBottom = parseFloat(cs.paddingBottom) || 0;
+          probe.remove();
+        } catch {}
+
+        let jsTop = 0, jsBottom = 0;
+        const ua = navigator.userAgent || '';
+        const isMobileOS = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1180);
+        const isInIframe = (() => { try { return window.parent && window.parent !== window; } catch { return true; } })();
+
+        // 1) If native env() reports 0 inside a same-origin iframe (common in Android WebView / Tauri / Capacitor), read Zumi OCR parent's top/bottom inset!
+        if ((nativeTop === 0 || nativeBottom === 0) && isInIframe) {
+          try {
+            const pDoc = window.parent.document;
+            if (pDoc && pDoc.body) {
+              const pProbe = pDoc.createElement('div');
+              pProbe.style.cssText = 'position:fixed;top:-9999px;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+              pDoc.body.appendChild(pProbe);
+              const pcs = window.parent.getComputedStyle(pProbe);
+              const pEnvTop = parseFloat(pcs.paddingTop) || 0;
+              const pEnvBot = parseFloat(pcs.paddingBottom) || 0;
+              pProbe.remove();
+              if (nativeTop === 0 && pEnvTop > 0) jsTop = pEnvTop;
+              if (nativeBottom === 0 && pEnvBot > 0) jsBottom = pEnvBot;
+
+              if (nativeTop === 0 && jsTop === 0) {
+                const bodyPad = parseFloat(window.parent.getComputedStyle(pDoc.body).paddingTop) || 0;
+                const htmlPad = parseFloat(window.parent.getComputedStyle(pDoc.documentElement).paddingTop) || 0;
+                const pHeader = pDoc.querySelector('header, .topbar, .top-bar, .app-header, .navbar');
+                const hdrTop = pHeader ? Math.round(pHeader.getBoundingClientRect().top) : 0;
+                const candidate = Math.max(bodyPad, htmlPad, (hdrTop >= 14 && hdrTop <= 72) ? hdrTop : 0);
+                if (candidate >= 14 && candidate <= 72) jsTop = candidate;
+              }
+              if (nativeBottom === 0 && jsBottom === 0) {
+                const bodyPadB = parseFloat(window.parent.getComputedStyle(pDoc.body).paddingBottom) || 0;
+                const htmlPadB = parseFloat(window.parent.getComputedStyle(pDoc.documentElement).paddingBottom) || 0;
+                const candB = Math.max(bodyPadB, htmlPadB);
+                if (candB >= 6 && candB <= 48) jsBottom = candB;
+              }
+            }
+          } catch {}
+        }
+
+        // 2) Fallback when running fullscreen inside Android/iOS WebView/Tauri/Capacitor/PWA where env() still returns 0px
+        const isMobileFullscreenApp = isMobileOS && (
+          isInIframe ||
+          /; wv\)/i.test(ua) ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          !!window.Capacitor || !!window.__TAURI__ || !!window.__TAURI_INTERNALS__
+        );
+        if (isMobileFullscreenApp) {
+          if (nativeTop === 0 && jsTop === 0) jsTop = 32;
+          if (nativeBottom === 0 && jsBottom === 0) jsBottom = 14;
+        }
+
+        const prevTop = root.style.getPropertyValue('--js-safe-top');
+        const prevBot = root.style.getPropertyValue('--js-safe-bottom');
+        const nextTop = Math.round(jsTop) + 'px';
+        const nextBot = Math.round(jsBottom) + 'px';
+        if (prevTop !== nextTop || prevBot !== nextBot) {
+          root.style.setProperty('--js-safe-top', nextTop);
+          root.style.setProperty('--js-safe-bottom', nextBot);
+          requestAnimationFrame(() => { if (typeof resizeCanvas === 'function') resizeCanvas(); });
+        }
+      }
+      syncSafeAreaInsets();
+      window.addEventListener('orientationchange', () => setTimeout(syncSafeAreaInsets, 140));
       window.addEventListener('resize', () => {
+        syncSafeAreaInsets();
         if (window.innerWidth > 960) resetMobileSplitPanels();
+        else syncPanelToggleButtons();
         const openMenu = document.querySelector('.menu-item.open');
         if (openMenu) positionOpenMenuDropdown(openMenu);
       });
