@@ -122,26 +122,34 @@
     }
     .menu-dropdown {
       position: absolute; top: calc(100% + 3px); left: 0;
-      min-width: 230px; padding: 4px;
+      width: max-content; min-width: 236px; max-width: calc(100vw - 16px);
+      padding: 5px;
       background: #1f1f26; border: 1px solid var(--border-strong);
       border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
-      display: none; flex-direction: column; gap: 1px; z-index: 200;
+      display: none; flex-direction: column; gap: 2px; z-index: 200;
     }
     .menu-dropdown.align-right { left: auto; right: 0; }
     .menu-item.open .menu-dropdown { display: flex; }
     .menu-action {
-      width: 100%; height: 26px; padding: 0 8px;
+      width: 100%; min-height: 28px; height: auto; padding: 5px 10px;
       border: none; border-radius: 4px; background: transparent;
-      color: var(--text-main); font-family: inherit; font-size: 11.5px;
-      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      color: var(--text-main); font-family: inherit; font-size: 11.5px; line-height: 1.3;
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
       cursor: pointer; text-align: left;
     }
     .menu-action:hover:not(:disabled) { background: var(--accent-soft); color: #fff; }
     .menu-action:disabled { opacity: 0.4; cursor: not-allowed; }
-    .menu-action-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
-    .menu-action-left i { color: var(--text-muted); flex-shrink: 0; }
-    .menu-action:hover .menu-action-left i { color: var(--accent-hover); }
-    .menu-shortcut { font-size: 10.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+    .menu-action-left {
+      display: inline-flex; align-items: center; gap: 8px;
+      min-width: 0; white-space: nowrap; flex-shrink: 0;
+    }
+    .menu-action-left i, .menu-action-left svg { color: var(--text-muted); flex-shrink: 0; }
+    .menu-action:hover .menu-action-left i, .menu-action:hover .menu-action-left svg { color: var(--accent-hover); }
+    .menu-shortcut {
+      font-size: 10.5px; color: var(--text-dim); font-variant-numeric: tabular-nums;
+      white-space: nowrap; flex-shrink: 0; margin-left: auto;
+    }
+    .menu-shortcut:empty { display: none; }
     .menu-sep { height: 1px; background: var(--border); margin: 3px 4px; }
 
     .workspace-select {
@@ -1548,10 +1556,11 @@
       #btnZoom100 { display: none; }
       .top-mini-btn { padding: 0 5px; font-size: 10px; gap: 3px; }
       .menu-trigger { padding: 0 5px; font-size: 10.5px; }
+      .menu-action-left { white-space: normal; flex-shrink: 1; }
     }
 
     @media (pointer: coarse) {
-      .menu-action { height: 34px; font-size: 12px; }
+      .menu-action { min-height: 36px; height: auto; padding: 6px 10px; font-size: 12px; }
       .asl-fx-del { display: inline-flex; }
       .doc-tab-close { opacity: 0.85; }
       .inline-editor textarea { touch-action: manipulation; }
@@ -1787,20 +1796,20 @@
           </button>
           <div class="menu-dropdown align-right">
             <button class="menu-action" id="btnQuickExportLossy" type="button">
-              <span class="menu-action-left"><i data-lucide="file-image" width="13" height="13"></i> JPG / WebP Lossy</span>
+              <span class="menu-action-left"><i data-lucide="file-image" width="13" height="13"></i> JPG / WebP Lossy…</span>
               <span class="menu-shortcut">Ctrl+Shift+E</span>
             </button>
             <button class="menu-action" id="btnQuickExportPsd" type="button">
-              <span class="menu-action-left"><i data-lucide="layers" width="13" height="13"></i> .PSD editable</span>
+              <span class="menu-action-left"><i data-lucide="layers" width="13" height="13"></i> .PSD editable (capas + WM)</span>
               <span class="menu-shortcut">Ctrl+E</span>
             </button>
             <div class="menu-sep"></div>
             <button class="menu-action" id="btnQuickExportZipLossy" type="button">
-              <span class="menu-action-left"><i data-lucide="archive" width="13" height="13"></i> Capítulo completo</span>
+              <span class="menu-action-left"><i data-lucide="archive" width="13" height="13"></i> Capítulo completo JPG/WebP (.ZIP)…</span>
               <span class="menu-shortcut"></span>
             </button>
             <button class="menu-action" id="btnQuickExportZipPsd" type="button">
-              <span class="menu-action-left"><i data-lucide="folder-archive" width="13" height="13"></i> Capítulo completo .PSD</span>
+              <span class="menu-action-left"><i data-lucide="folder-archive" width="13" height="13"></i> Capítulo completo .PSD (.ZIP)…</span>
               <span class="menu-shortcut"></span>
             </button>
             <div class="menu-sep"></div>
@@ -8608,8 +8617,6 @@
       $('btnMenuToggleOcr').addEventListener('click', () => $('btnShowOcrBoxes').click());
       $('btnMenuToggleContours').addEventListener('click', () => $('btnShowContours').click());
       $('btnMenuToggleRaw').addEventListener('click', () => toggleRawOverlay());
-      $('btnMenuToggleTypeR').addEventListener('click', () => togglePanelVisibility('left'));
-      $('btnMenuToggleRightDock').addEventListener('click', () => togglePanelVisibility('right'));
       $('btnMenuToggleBottomBar').addEventListener('click', () => {
         closeAllMenus();
         state.showBottomBar = !state.showBottomBar;
