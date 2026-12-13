@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Zumi Typer — Estudio de Typeo para Zumi OCR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,8 +59,9 @@
 
     .app-shell {
       display: flex; flex-direction: column;
-      height: 100vh; width: 100vw; overflow: hidden;
+      height: 100vh; height: 100dvh; width: 100vw; overflow: hidden;
       background: var(--bg-well);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     /* ============================================================
@@ -170,6 +171,7 @@
       display: flex; align-items: center; gap: 8px;
       padding: 0 10px;
       overflow-x: auto; overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
       z-index: 60;
     }
     .options-bar::-webkit-scrollbar { height: 2px; }
@@ -756,8 +758,18 @@
       background-color: #111114;
       background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
       background-size: 18px 18px;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
-    #mainCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    #mainCanvas {
+      display: block; width: 100%; height: 100%; cursor: crosshair;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
 
     /* Sleek canvas scrollbars */
     .stage-scroll-v {
@@ -1171,7 +1183,7 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 540px; background: #1e1e24;
+      width: 100%; max-width: 540px; max-height: 92dvh; background: #1e1e24;
       border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72); overflow: hidden;
       display: flex; flex-direction: column;
@@ -1179,9 +1191,12 @@
     .modal-header {
       padding: 10px 14px; background: #23232a; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
-      font-weight: 600; font-size: 12.5px;
+      font-weight: 600; font-size: 12.5px; flex-shrink: 0;
     }
-    .modal-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .modal-body {
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch;
+    }
     .modal-body textarea {
       width: 100%; height: 180px; padding: 8px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
@@ -1304,19 +1319,216 @@
       transition: width 0.15s ease;
     }
 
-    .mobile-drawer-btns { display: none; gap: 3px; }
+    .mobile-drawer-btns { display: none; gap: 3px; flex-shrink: 0; }
+
     @media (max-width: 960px) {
       .menubar-center { display: none; }
       .mobile-drawer-btns { display: inline-flex; }
-      .sidebar-left:not(.floating), .sidebar-right:not(.floating) {
-        position: absolute; top: 0; bottom: 0; z-index: 50;
-        box-shadow: var(--shadow-pop);
+      .menubar-left {
+        flex: 1; min-width: 0;
+        overflow-x: auto; overflow-y: hidden;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
       }
-      .sidebar-left:not(.floating) { left: 40px; transform: translateX(-115%); transition: transform 0.18s; }
-      .sidebar-left.mobile-open { transform: translateX(0); }
-      .sidebar-right:not(.floating) { right: 34px; transform: translateX(115%); transition: transform 0.18s; }
-      .sidebar-right.mobile-open { transform: translateX(0); }
-      .panel-resizer { display: none; }
+      .menubar-left::-webkit-scrollbar { display: none; }
+      .menubar-right { flex-shrink: 0; }
+      .tool-rail, .right-icon-rail { z-index: 30; }
+      .tool-rail-btn::after, .right-rail-btn::after { display: none !important; }
+      #btnFloatLeft, #btnFloatRight { display: none; }
+      .panel-resizer { display: none !important; }
+
+      /* Non-overlapping split layout (Zumi OCR mobile mirror):
+         - Only Left (TypeR) open  -> Left side beside canvas
+         - Only Right open         -> Right side beside canvas
+         - BOTH open               -> TypeR stays full-height on LEFT, Right panel docks BELOW canvas! */
+      .workspace {
+        display: grid;
+        --mob-rail-l: 38px;
+        --mob-rail-r: 34px;
+        --mob-side-w: clamp(208px, 34vw, 258px);
+        --mob-bottom-h: clamp(190px, 34%, 310px);
+        grid-template-columns: var(--mob-rail-l) minmax(0, 1fr) var(--mob-rail-r);
+        grid-template-rows: minmax(0, 1fr);
+        overflow: hidden;
+      }
+      .workspace > .tool-rail {
+        grid-column: 1; grid-row: 1 / -1;
+        width: var(--mob-rail-l);
+      }
+      .workspace > .center-column {
+        grid-column: 2; grid-row: 1;
+        min-width: 0; min-height: 0;
+      }
+      .workspace > .right-icon-rail {
+        grid-column: 3; grid-row: 1 / -1;
+        width: var(--mob-rail-r);
+      }
+      .workspace > .sidebar-left:not(.floating),
+      .workspace > .sidebar-right:not(.floating) {
+        display: none;
+        position: relative;
+        top: auto; bottom: auto; left: auto; right: auto;
+        transform: none !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        min-height: 0;
+        height: 100%;
+        box-shadow: none;
+        z-index: 20;
+      }
+
+      /* State B: Only Left (TypeR) open -> docked on LEFT beside canvas */
+      .workspace.mob-left-open:not(.mob-right-open) {
+        grid-template-columns: var(--mob-rail-l) var(--mob-side-w) minmax(0, 1fr) var(--mob-rail-r);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .workspace.mob-left-open:not(.mob-right-open) > .sidebar-left:not(.floating) {
+        display: flex;
+        grid-column: 2; grid-row: 1;
+      }
+      .workspace.mob-left-open:not(.mob-right-open) > .center-column {
+        grid-column: 3; grid-row: 1;
+      }
+      .workspace.mob-left-open:not(.mob-right-open) > .right-icon-rail {
+        grid-column: 4; grid-row: 1 / -1;
+      }
+
+      /* State C: Only Right (Propiedades/Capas) open -> docked on RIGHT beside canvas */
+      .workspace.mob-right-open:not(.mob-left-open) {
+        grid-template-columns: var(--mob-rail-l) minmax(0, 1fr) var(--mob-side-w) var(--mob-rail-r);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .workspace.mob-right-open:not(.mob-left-open) > .center-column {
+        grid-column: 2; grid-row: 1;
+      }
+      .workspace.mob-right-open:not(.mob-left-open) > .sidebar-right:not(.floating) {
+        display: flex;
+        grid-column: 3; grid-row: 1;
+        border-left: 1px solid var(--border);
+        border-top: none;
+      }
+      .workspace.mob-right-open:not(.mob-left-open) > .right-icon-rail {
+        grid-column: 4; grid-row: 1 / -1;
+      }
+
+      /* State D: BOTH open -> TypeR full-height LEFT, Right panel docks BELOW canvas! */
+      .workspace.mob-left-open.mob-right-open {
+        grid-template-columns: var(--mob-rail-l) var(--mob-side-w) minmax(0, 1fr) var(--mob-rail-r);
+        grid-template-rows: minmax(0, 1fr) var(--mob-bottom-h);
+      }
+      .workspace.mob-left-open.mob-right-open > .sidebar-left:not(.floating) {
+        display: flex;
+        grid-column: 2; grid-row: 1 / 3;
+      }
+      .workspace.mob-left-open.mob-right-open > .center-column {
+        grid-column: 3; grid-row: 1;
+      }
+      .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) {
+        display: flex;
+        flex-direction: row;
+        grid-column: 3; grid-row: 2;
+        border-left: none;
+        border-top: 1px solid var(--border-strong);
+      }
+      .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) > .right-upper-drawer {
+        flex: 1 1 54%;
+        max-height: none;
+        height: 100%;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+      .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) > .right-layers-dock {
+        flex: 1 1 46%;
+        min-height: 0;
+        height: 100%;
+      }
+      .workspace.mob-left-open.mob-right-open > .right-icon-rail {
+        grid-column: 4; grid-row: 1 / 3;
+      }
+
+      .floating-mode-bar {
+        -webkit-overflow-scrolling: touch;
+        max-width: calc(100% - 14px);
+      }
+      .doc-tabs-bar { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+      .doc-tabs-bar::-webkit-scrollbar { display: none; }
+      #lblImageDims, #lblCursorPos, .status-sep-sm-hide { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .menubar { height: 34px; padding: 0 5px; gap: 4px; }
+      .brand-mark { width: 20px; height: 20px; font-size: 11px; margin-right: 2px; }
+      .menu-trigger { height: 26px; padding: 0 6px; font-size: 11px; flex-shrink: 0; }
+      .top-mini-btn { height: 26px; padding: 0 6px; font-size: 10.5px; }
+      .options-bar { height: 38px; padding: 0 6px; gap: 6px; scrollbar-width: none; }
+      .options-bar::-webkit-scrollbar { display: none; }
+      .workspace {
+        --mob-rail-l: 34px;
+        --mob-rail-r: 30px;
+        --mob-side-w: clamp(160px, 43vw, 215px);
+        --mob-bottom-h: clamp(185px, 38%, 300px);
+      }
+      .tool-rail { padding: 5px 0 6px; gap: 2px; }
+      .tool-rail-btn { width: 28px; height: 28px; }
+      .swatch-stack { width: 24px; height: 24px; }
+      .swatch-box { width: 15px; height: 15px; }
+      .right-icon-rail { padding: 5px 0; gap: 2px; }
+      .right-rail-btn { width: 24px; height: 24px; }
+      /* On narrow phones when BOTH panels are open, stack Propiedades & Capas vertically inside bottom dock so controls stay readable */
+      .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) {
+        flex-direction: column;
+      }
+      .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) > .right-upper-drawer {
+        flex: 0 1 56%;
+        max-height: 58%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) > .right-layers-dock {
+        flex: 1 1 44%;
+        min-height: 76px;
+        height: auto;
+      }
+      .doc-tabs-bar { height: 28px; }
+      .doc-tab-meta { display: none; }
+      .floating-mode-bar { bottom: 8px; padding: 3px 4px; max-width: calc(100% - 12px); }
+      .mode-pill { height: 26px; font-size: 10.5px; padding: 0 8px; }
+      .status-bar { height: 28px; padding: 0 6px; font-size: 10px; }
+      .status-left, .status-right { gap: 5px; }
+      .status-btn { height: 22px; padding: 0 5px; font-size: 10px; }
+      .status-zoom-box { height: 22px; }
+      .status-zoom-box button { width: 22px; }
+      .status-zoom-val { min-width: 34px; padding: 0 3px; }
+      .fx-popover {
+        top: 74px; left: 8px !important; right: 8px !important; width: auto;
+        max-height: 72dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      }
+      .modal-backdrop { padding: 8px; }
+      .modal-card { max-height: 92dvh; }
+      .modal-header { padding: 9px 12px; }
+      .modal-body { padding: 11px 12px; }
+      .modal-footer { padding: 8px 12px; flex-wrap: wrap; }
+      .export-presets-row { grid-template-columns: repeat(2, 1fr); }
+      .prop-grid { grid-template-columns: 1fr; }
+      .toast-stack { right: 10px; left: 10px; bottom: 34px; align-items: center; }
+      .toast { max-width: 100%; }
+      .raw-overlay-pill { top: 6px; right: 8px; left: 8px; justify-content: space-between; font-size: 10.5px; }
+      .empty-canvas-card { width: calc(100% - 20px); max-width: 310px; padding: 16px 14px; }
+      .empty-canvas-card > div { flex-wrap: wrap; justify-content: center; }
+    }
+
+    @media (max-width: 440px) {
+      #btnZoom100 { display: none; }
+      .top-mini-btn { padding: 0 5px; font-size: 10px; gap: 3px; }
+      .menu-trigger { padding: 0 5px; font-size: 10.5px; }
+    }
+
+    @media (pointer: coarse) {
+      .menu-action { height: 34px; font-size: 12px; }
+      .asl-fx-del { display: inline-flex; }
+      .doc-tab-close { opacity: 0.85; }
+      .inline-editor textarea { touch-action: manipulation; }
     }
   </style>
 </head>
@@ -1652,38 +1864,7 @@
         </div>
       </div>
 
-      <!-- CONTEXT: SELECT / MOVE TOOL (V) -->
-      <div class="opts-context-group" id="optsGroupSelect">
-        <div class="opt-seg">
-          <span class="opt-label">Mover / Seleccionar</span>
-          <span id="lblOptSelSummary" style="color:var(--text-main);font-weight:500;">Sin capa seleccionada</span>
-        </div>
-        <div class="opt-seg">
-          <span class="opt-label">Arrastra cualquier texto, Banner o Logo · Doble clic edita</span>
-        </div>
-        <div class="opt-seg">
-          <button class="btn" id="btnOptDeleteSel" title="Eliminar capa seleccionada"><i data-lucide="trash-2" width="12" height="12"></i> Eliminar</button>
-        </div>
-      </div>
 
-      <!-- CONTEXT: PERSPECTIVE TOOL (P) -->
-      <div class="opts-context-group" id="optsGroupPerspective">
-        <div class="opt-seg">
-          <span class="opt-label">Perspectiva 4 puntos</span>
-          <button class="btn btn-primary" id="btnOptAutoPersp"><i data-lucide="scan-line" width="12" height="12"></i> Auto-detectar pantalla / cartel</button>
-          <button class="btn" id="btnOptToggleQuad"><i data-lucide="box" width="12" height="12"></i> Activar / desactivar malla</button>
-        </div>
-        <div class="opt-seg">
-          <button class="btn" id="btnOptResetPersp">Restablecer</button>
-        </div>
-      </div>
-
-      <!-- CONTEXT: HAND TOOL (H) -->
-      <div class="opts-context-group" id="optsGroupHand">
-        <div class="opt-seg">
-          <span class="opt-label">Mano — Arrastra para desplazarte · Rueda: subir/bajar · Ctrl+Rueda: zoom</span>
-        </div>
-      </div>
     </div>
 
     <!-- FX POPOVER (Degradado + Motivo + Sombra + Resplandor + Guardados .ASL) -->
@@ -1816,7 +1997,7 @@
     <!-- ============================================================
          3. MAIN 4-ZONE STUDIO WORKSPACE
          ============================================================ -->
-    <div class="workspace">
+    <div class="workspace" id="mainWorkspace">
       <!-- ZONE A: LEFT VERTICAL TOOL RAIL (Text & Scanlation tools only) -->
       <nav class="tool-rail" aria-label="Herramientas">
         <button class="tool-rail-btn" id="toolSelect" data-tool="select" data-tip="Mover / Seleccionar (V)">
@@ -1824,9 +2005,6 @@
         </button>
         <button class="tool-rail-btn active" id="toolText" data-tool="text" data-tip="Herramienta Texto en globo (T)">
           <i data-lucide="message-square-text" width="15" height="15"></i>
-        </button>
-        <button class="tool-rail-btn" id="toolPerspective" data-tool="perspective" data-tip="Perspectiva 4 puntos (P)">
-          <i data-lucide="scan-line" width="15" height="15"></i>
         </button>
         <button class="tool-rail-btn" id="toolHand" data-tool="hand" data-tip="Mano / Desplazar lienzo (H / Espacio)">
           <i data-lucide="hand" width="15" height="15"></i>
@@ -2342,9 +2520,9 @@
           <span id="lblPageIndicator">Pág 1 / 1</span>
           <button class="status-btn" id="btnNextPage" title="Página siguiente">›</button>
         </div>
-        <div class="status-sep"></div>
+        <div class="status-sep status-sep-sm-hide"></div>
         <span id="lblImageDims">960 × 1400 px</span>
-        <div class="status-sep"></div>
+        <div class="status-sep status-sep-sm-hide"></div>
         <span id="lblCursorPos">X: 0 · Y: 0</span>
       </div>
       <div class="status-right">
@@ -2952,6 +3130,74 @@
         return list.some(p => String(p || '').trim().replace(/[:：]$/, '').toUpperCase() === target);
       }
 
+      function findStyleByPrefixCode(code) {
+        if (!code || !state.styles.length) return null;
+        const folderId = state.activeStyleFolderId || (typeof getSelectedStyleFolder === 'function' ? getSelectedStyleFolder()?.id : '') || '';
+        if (folderId) {
+          const inActive = state.styles.find(st => st.folderId === folderId && styleMatchesCode(st, code));
+          if (inActive) return inActive;
+        }
+        return state.styles.find(st => styleMatchesCode(st, code)) || null;
+      }
+
+      function getDefaultDialogStyleInActiveFolder() {
+        const folderId = state.activeStyleFolderId || (typeof getSelectedStyleFolder === 'function' ? getSelectedStyleFolder()?.id : '') || '';
+        if (!folderId) return null;
+        const folderStyles = state.styles.filter(st => st.folderId === folderId);
+        if (!folderStyles.length) return null;
+        return folderStyles.find(st => styleMatchesCode(st, 'D'))
+          || folderStyles.find(st => !st.prefix && (!Array.isArray(st.prefixes) || !st.prefixes.length))
+          || folderStyles.find(st => /di[aá]logo/i.test(st.name || ''))
+          || null;
+      }
+
+      function resolveStyleForScriptLine(item) {
+        if (!item || item.type !== 'line') return null;
+        const activeFolderId = state.activeStyleFolderId || (typeof getSelectedStyleFolder === 'function' ? getSelectedStyleFolder()?.id : '') || '';
+        const pref = String(item.prefix || '').trim();
+        if (pref) {
+          const byPref = findStyleByPrefixCode(pref);
+          if (byPref) return byPref;
+        }
+        if (item.styleId) {
+          const exact = state.styles.find(s => s.id === item.styleId);
+          if (exact && (!activeFolderId || exact.folderId === activeFolderId)) return exact;
+          if (exact && activeFolderId) {
+            const codeFromExact = exact.prefix || (Array.isArray(exact.prefixes) && exact.prefixes[0]) || '';
+            if (codeFromExact) {
+              const inActiveByCode = state.styles.find(s => s.folderId === activeFolderId && styleMatchesCode(s, codeFromExact));
+              if (inActiveByCode) return inActiveByCode;
+            }
+            const inActiveByName = state.styles.find(s => s.folderId === activeFolderId && (s.name || '').toLowerCase() === (exact.name || '').toLowerCase());
+            if (inActiveByName) return inActiveByName;
+          }
+          if (exact) return exact;
+        }
+        return getDefaultDialogStyleInActiveFolder();
+      }
+
+      function rebindScriptLinesToActiveFolder() {
+        let changed = 0;
+        for (const item of state.scriptLines) {
+          if (!item || item.type !== 'line') continue;
+          const resolved = resolveStyleForScriptLine(item);
+          const nextId = resolved ? resolved.id : null;
+          if (item.styleId !== nextId) {
+            item.styleId = nextId;
+            changed++;
+          }
+        }
+        const cur = state.scriptLines[state.activeLineIndex];
+        if (cur && cur.type === 'line') {
+          const resolvedCur = resolveStyleForScriptLine(cur);
+          if (resolvedCur) {
+            state.activeStyleId = resolvedCur.id;
+            state.toolStyle = resolveStyleWithTopLocks(resolvedCur);
+          }
+        }
+        return changed;
+      }
+
       function resolveStyleWithTopLocks(baseStyle) {
         const merged = cloneStyle(baseStyle || state.toolStyle);
         const locks = state.lockedTopProps || {};
@@ -3294,7 +3540,7 @@
         if (delimMatch) {
           const code = (delimMatch[1] || delimMatch[2] || '').trim().toUpperCase();
           const clean = (delimMatch[3] || '').trim();
-          const matchedStyle = state.styles.find(st => styleMatchesCode(st, code));
+          const matchedStyle = findStyleByPrefixCode(code);
           if (matchedStyle) {
             return {
               type: 'line',
@@ -5018,6 +5264,17 @@
 
       function getLayerVisualBounds(layer) {
         const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
+        if (layer.perspectiveEnabled && layer.quad && layer.quad.length === 4) {
+          const xs = layer.quad.map(p => p.x + ox);
+          const ys = layer.quad.map(p => p.y + oy);
+          const minX = Math.min(...xs), minY = Math.min(...ys);
+          return {
+            x: minX,
+            y: minY,
+            w: Math.max(36, Math.max(...xs) - minX),
+            h: Math.max(24, Math.max(...ys) - minY)
+          };
+        }
         if (isWatermarkLayer(layer) || layer.mode === 'narration') {
           return { x: layer.x + ox, y: layer.y + oy, w: layer.w, h: layer.h };
         }
@@ -5187,12 +5444,14 @@
           if (!silent) showToast('No hay líneas OCR [x, y, w, h] asignadas a esta página.', 'warn');
           return;
         }
+        rebindScriptLinesToActiveFolder();
         state.layers = state.layers.filter(l => l.lineIndex === null);
         let placedCount = 0;
 
         for (const { item, index } of ocrItems) {
           const b = item.ocrBox;
-          const preset = item.styleId ? state.styles.find(s => s.id === item.styleId) : null;
+          const preset = resolveStyleForScriptLine(item);
+          if (preset) item.styleId = preset.id;
           const styleToUse = resolveStyleWithTopLocks(preset || state.toolStyle);
           const modeToUse = item.modeHint || (preset ? preset.mode : (state.textMode === 'multibubble' ? 'bubble' : state.textMode));
           createTextLayer({
@@ -5221,7 +5480,8 @@
         if (!item.ocrBox) { showToast('Esta línea no tiene coord. OCR; haz clic en el lienzo para pegarla.', 'warn'); return; }
         state.layers = state.layers.filter(l => l.lineIndex !== index);
         const b = item.ocrBox;
-        const preset = item.styleId ? state.styles.find(s => s.id === item.styleId) : null;
+        const preset = resolveStyleForScriptLine(item);
+        if (preset) item.styleId = preset.id;
         createTextLayer({
           text: item.text, mode: item.modeHint || (preset ? preset.mode : (state.textMode === 'multibubble' ? 'bubble' : state.textMode)),
           seedX: b.x + b.w / 2, seedY: b.y + b.h / 2, ocrBox: b, lineIndex: index,
@@ -5243,13 +5503,12 @@
             }
           } else if (it.type === 'line') {
             state.activeLineIndex = i;
-            if (it.styleId) {
-              const st = state.styles.find(x => x.id === it.styleId);
-              if (st) {
-                state.activeStyleId = st.id;
-                state.toolStyle = resolveStyleWithTopLocks(st);
-                if (state.textMode !== 'multibubble') state.textMode = st.mode || state.textMode;
-              }
+            const st = resolveStyleForScriptLine(it);
+            if (st) {
+              it.styleId = st.id;
+              state.activeStyleId = st.id;
+              state.toolStyle = resolveStyleWithTopLocks(st);
+              if (state.textMode !== 'multibubble') state.textMode = st.mode || state.textMode;
             }
             return;
           }
@@ -5517,14 +5776,23 @@
           // If JSON already supplies `entry.prefix`, do NOT run prefix-chopping on rawTxt!
           const parsedLine = codeHint ? { text: rawTxt, matchedStyleId: null, matchedPrefix: '' } : parseLineWithPrefix(rawTxt);
           const up = codeHint.replace(/[:：]$/, '').toUpperCase();
-          let matchedStyleId = entry.styleId || entry.style || parsedLine.matchedStyleId || null;
-          let matchedPrefix = parsedLine.matchedPrefix || '';
-          if (!matchedStyleId && up) {
-            const byPref = state.styles.find(st => styleMatchesCode(st, up));
-            matchedStyleId = byPref ? byPref.id : (prefixToDefaultStyle[up] || null);
-            matchedPrefix = up;
-          } else if (up && !matchedPrefix) {
-            matchedPrefix = up;
+          let matchedPrefix = parsedLine.matchedPrefix || up || '';
+          let matchedStyleId = null;
+          if (up) {
+            const byPref = findStyleByPrefixCode(up);
+            matchedStyleId = byPref ? byPref.id : null;
+          }
+          if (!matchedStyleId && parsedLine.matchedStyleId) {
+            matchedStyleId = parsedLine.matchedStyleId;
+          }
+          if (!matchedStyleId && (entry.styleId || entry.style)) {
+            const rawId = entry.styleId || entry.style;
+            const foundById = state.styles.find(st => st.id === rawId);
+            matchedStyleId = foundById ? foundById.id : null;
+          }
+          if (!matchedStyleId && !up) {
+            const defDialog = getDefaultDialogStyleInActiveFolder();
+            if (defDialog) matchedStyleId = defDialog.id;
           }
           const inferredMode = entry.mode || (up ? prefixToDefaultMode[up] : null) || null;
           out.push({
@@ -6401,6 +6669,10 @@
         // Collapse / Expand
         btnCollapse.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (window.innerWidth <= 960) {
+            if (typeof toggleMobilePanel === 'function') toggleMobilePanel(side);
+            return;
+          }
           if (panel.classList.contains('floating')) {
             panel.classList.remove('floating');
             panel.style.left = ''; panel.style.top = ''; panel.style.height = '';
@@ -6562,25 +6834,20 @@
         }
         renderBottomQuickStylesBar();
 
-        // Sync Left Tool Rail & Contextual Options Bar
+        // Sync Left Tool Rail & keep Text Editing Options Bar visible across Text (T), Move (V), and Hand (H)
         const toolMeta = {
-          select: { icon: 'mouse-pointer-2', tip: 'Herramienta Mover / Seleccionar (V)', group: 'optsGroupSelect' },
+          select: { icon: 'mouse-pointer-2', tip: 'Herramienta Mover / Seleccionar (V)', group: 'optsGroupText' },
           text: { icon: 'message-square-text', tip: 'Herramienta Texto en globo (T)', group: 'optsGroupText' },
-          perspective: { icon: 'scan-line', tip: 'Perspectiva 4 puntos (P)', group: 'optsGroupPerspective' },
-          hand: { icon: 'hand', tip: 'Herramienta Mano (H)', group: 'optsGroupHand' }
+          hand: { icon: 'hand', tip: 'Herramienta Mano (H)', group: 'optsGroupText' }
         };
         document.querySelectorAll('.tool-rail-btn[data-tool]').forEach(b => {
           b.classList.toggle('active', b.dataset.tool === state.activeTool);
         });
-        document.querySelectorAll('.opts-context-group').forEach(g => g.classList.remove('active'));
         const tm = toolMeta[state.activeTool] || toolMeta.text;
-        if ($(tm.group)) $(tm.group).classList.add('active');
+        if ($('optsGroupText')) $('optsGroupText').classList.add('active');
         if ($('activeToolBadge')) {
           $('activeToolBadge').title = tm.tip;
           $('activeToolBadge').innerHTML = `<i data-lucide="${tm.icon}" width="14" height="14"></i>`;
-        }
-        if ($('lblOptSelSummary')) {
-          $('lblOptSelSummary').textContent = sel ? (isWatermarkLayer(sel) ? `${sel.text} (${Math.round(sel.wmScale || 45)}%)` : `${sel.text.slice(0, 26)}${sel.text.length > 26 ? '…' : ''}`) : 'Sin capa seleccionada';
         }
         if ($('lblShaperActive')) {
           const shNames = { narrow: 'Estrecho', balanced: 'Equilibrado', wide: 'Ancho' };
@@ -6656,7 +6923,7 @@
           const dlgPos = dialogueLines.indexOf(cur) + 1;
           $('lblActiveLineIdx').textContent = `Línea ${dlgPos} / ${dialogueLines.length}`;
           $('lblActiveLinePreview').textContent = cur.text || '(vacía)';
-          const stObj = state.styles.find(x => x.id === (cur.styleId || state.activeStyleId));
+          const stObj = resolveStyleForScriptLine(cur) || state.styles.find(x => x.id === (cur.styleId || state.activeStyleId));
           $('lblActiveStyleBadge').textContent = `Estilo: ${stObj ? stObj.name : 'Actual'}${cur.prefix ? ' (' + cur.prefix + ')' : ''}`;
           $('lblActiveCoordBadge').textContent = cur.ocrBox ? `OCR: ${cur.ocrBox.x},${cur.ocrBox.y}` : `Pág ${(cur.pageIndex ?? 0) + 1}`;
         } else {
@@ -6938,14 +7205,19 @@
               showToast(`Carpeta "${folder.name}" eliminada.`, 'info');
               return;
             }
-            if (state.activeStyleFolderId !== folder.id) {
+            const switchedFolder = state.activeStyleFolderId !== folder.id;
+            if (switchedFolder) {
               state.activeStyleFolderId = folder.id;
               folder.collapsed = false;
+              rebindScriptLinesToActiveFolder();
             } else {
               folder.collapsed = !folder.collapsed;
             }
             saveStylesToStorage();
-            renderStylesUI();
+            syncAllUI();
+            if (switchedFolder) {
+              showToast(`Carpeta activa: «${folder.name}» (sus prefijos se aplicarán en Auto-OCR y Pegar).`, 'info');
+            }
           });
           box.appendChild(hdr);
 
@@ -7221,10 +7493,14 @@
       // ============================================================
       // CANVAS HIT TESTING & INTERACTION
       // ============================================================
+      function isCoarsePointer() {
+        return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0 && window.innerWidth <= 960);
+      }
+
       function hitTestQuadCorner(ix, iy) {
         const sel = getSelectedLayer();
         if (!sel || !sel.visible || !sel.perspectiveEnabled || !sel.quad) return null;
-        const ox = sel.offsetX || 0, oy = sel.offsetY || 0, tol = 14 / state.zoom;
+        const ox = sel.offsetX || 0, oy = sel.offsetY || 0, tol = (isCoarsePointer() ? 24 : 14) / state.zoom;
         for (let i = 0; i < 4; i++) if (Math.hypot(ix - (sel.quad[i].x + ox), iy - (sel.quad[i].y + oy)) <= tol) return { layer: sel, cornerIdx: i };
         return null;
       }
@@ -7233,7 +7509,7 @@
         const sel = getSelectedLayer();
         if (!sel || !sel.visible || sel.perspectiveEnabled || (!isWatermarkLayer(sel) && !sel.layout)) return null;
         const h = getRotationHandlePos(sel);
-        return Math.hypot(ix - h.x, iy - h.y) <= 13 / state.zoom ? { layer: sel, cx: h.cx, cy: h.cy } : null;
+        return Math.hypot(ix - h.x, iy - h.y) <= (isCoarsePointer() ? 22 : 13) / state.zoom ? { layer: sel, cx: h.cx, cy: h.cy } : null;
       }
 
       function hitTestWatermarkCorner(ix, iy) {
@@ -7243,7 +7519,7 @@
         const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         const rot = ((sel.transform && sel.transform.rotation) || 0) * Math.PI / 180;
         const cos = Math.cos(rot), sin = Math.sin(rot);
-        const tol = 14 / state.zoom;
+        const tol = (isCoarsePointer() ? 24 : 14) / state.zoom;
         const corners = [
           { name: 'nw', lx: -b.w / 2, ly: -b.h / 2 },
           { name: 'ne', lx: b.w / 2, ly: -b.h / 2 },
@@ -7292,16 +7568,21 @@
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
         const b = getLayerVisualBounds(layer);
         const s = layer.style;
-        const fontPx = Math.max(10, (layer.layout ? layer.layout.fontSize : s.fontSize) * state.zoom);
+        const isPersp = !!(layer.perspectiveEnabled && layer.quad);
+        const fontPx = Math.max(isPersp ? 13 : 10, (layer.layout ? layer.layout.fontSize : s.fontSize) * state.zoom);
         const topLeft = imageToScreen(b.x, b.y);
-        const screenW = Math.max(115, b.w * state.zoom + 24);
-        const screenH = Math.max(fontPx * 1.6 + 12, b.h * state.zoom + 14);
+        const stageW = stage.clientWidth || 800;
+        const stageH = stage.clientHeight || 600;
+        const screenW = Math.min(stageW - 24, Math.max(isPersp ? 150 : 115, b.w * state.zoom + 26));
+        const screenH = Math.min(stageH - 24, Math.max(fontPx * 1.75 + 14, b.h * state.zoom + 18));
 
-        editor.style.left = Math.round(topLeft.x - 12) + 'px';
-        editor.style.top = Math.round(topLeft.y - 6) + 'px';
+        const clampedLeft = clamp(Math.round(topLeft.x - 12), 10, Math.max(10, stageW - screenW - 10));
+        const clampedTop = clamp(Math.round(topLeft.y - 6), 10, Math.max(10, stageH - screenH - 10));
+        editor.style.left = clampedLeft + 'px';
+        editor.style.top = clampedTop + 'px';
         editor.style.width = Math.round(screenW) + 'px';
         editor.style.height = Math.round(screenH) + 'px';
-        const rot = (layer.transform && layer.transform.rotation) || 0;
+        const rot = isPersp ? 0 : ((layer.transform && layer.transform.rotation) || 0);
         editor.style.transform = rot ? `rotate(${rot}deg)` : '';
 
         ta.value = layer.text;
@@ -7312,8 +7593,24 @@
         ta.style.textTransform = s.uppercase ? 'uppercase' : 'none';
         ta.style.textAlign = normalizeAlign(s.align);
         ta.style.lineHeight = String(s.lineHeight || 1.16);
-        ta.style.color = s.color || '#14141d';
+        const textColor = (s.fx && s.fx.gradEnabled && s.fx.gradColor1) ? s.fx.gradColor1 : (s.color || '#14141d');
+        ta.style.color = textColor;
         ta.style.textShadow = s.strokeEnabled && s.strokeWidth > 0 ? `0 0 2px ${s.strokeColor}` : 'none';
+
+        // On 4-point perspective surfaces, give a clean readable contrast backdrop so typing/deleting is 100% visible
+        if (isPersp) {
+          const rgb = hexToRgbObj(textColor);
+          const lum = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+          ta.style.background = lum > 155 ? 'rgba(18, 18, 26, 0.90)' : 'rgba(255, 255, 255, 0.92)';
+          ta.style.caretColor = lum > 155 ? '#ffffff' : '#7c5cff';
+          ta.style.border = '1.5px solid #8b6ce8';
+          ta.style.padding = '5px 7px';
+        } else {
+          ta.style.background = 'rgba(255, 255, 255, 0.04)';
+          ta.style.caretColor = '#7c5cff';
+          ta.style.border = '1px dashed rgba(139, 108, 232, 0.85)';
+          ta.style.padding = '2px 4px';
+        }
 
         editor.style.display = 'block';
         render(); // Hides underlying canvas text so editing happens directly in-place
@@ -7402,7 +7699,7 @@
         if (state.activeTool === 'perspective') {
           const activeItem = state.scriptLines[state.activeLineIndex];
           const isLine = activeItem && activeItem.type === 'line';
-          const preset = (isLine && activeItem.styleId) ? state.styles.find(s => s.id === activeItem.styleId) : null;
+          const preset = isLine ? resolveStyleForScriptLine(activeItem) : null;
           createTextLayer({
             text: isLine ? activeItem.text : 'Texto en perspectiva',
             mode: 'perspective', seedX: pt.x, seedY: pt.y,
@@ -7442,7 +7739,7 @@
               let placements = [];
 
               if (explicitParts.length >= 2) {
-                const preset = (isLine && activeItem.styleId) ? state.styles.find(s => s.id === activeItem.styleId) : null;
+                const preset = isLine ? resolveStyleForScriptLine(activeItem) : null;
                 const st = resolveStyleWithTopLocks(preset || state.toolStyle);
                 placements = lobes.slice(0, explicitParts.length).map((geom, i) => ({
                   geom, text: explicitParts[i], style: st, lineIndex: state.activeLineIndex
@@ -7458,7 +7755,7 @@
                 }
                 if (lineSlots.length >= 2) {
                   placements = lineSlots.map(({ it, idx }, i) => {
-                    const preset = it.styleId ? state.styles.find(s => s.id === it.styleId) : null;
+                    const preset = resolveStyleForScriptLine(it);
                     return { geom: lobes[i], text: it.text, style: resolveStyleWithTopLocks(preset || state.toolStyle), lineIndex: idx };
                   });
                   state.activeLineIndex = lineSlots[lineSlots.length - 1].idx;
@@ -7467,7 +7764,7 @@
                   // Split one single long line evenly across the detected lobes
                   const words = lineSlots[0].it.text.trim().split(/\s+/).filter(Boolean);
                   const perLobe = Math.max(1, Math.ceil(words.length / lobes.length));
-                  const preset = lineSlots[0].it.styleId ? state.styles.find(s => s.id === lineSlots[0].it.styleId) : null;
+                  const preset = resolveStyleForScriptLine(lineSlots[0].it);
                   const st = resolveStyleWithTopLocks(preset || state.toolStyle);
                   for (let i = 0; i < lobes.length; i++) {
                     const chunk = words.slice(i * perLobe, (i + 1) * perLobe).join(' ');
@@ -7499,7 +7796,7 @@
 
           const activeItem = state.scriptLines[state.activeLineIndex];
           const isLine = activeItem && activeItem.type === 'line';
-          const preset = (isLine && activeItem.styleId) ? state.styles.find(s => s.id === activeItem.styleId) : null;
+          const preset = isLine ? resolveStyleForScriptLine(activeItem) : null;
           const actualMode = state.textMode === 'multibubble' ? 'bubble' : state.textMode;
           const layer = createTextLayer({
             text: isLine ? activeItem.text : 'Nuevo texto',
@@ -7621,6 +7918,191 @@
         updateStatusBar();
         render();
       }, { passive: false });
+
+      // Touch gestures on canvas: 1-finger tap/drag/paste, 2-finger pinch-to-zoom & pan, reliable double-tap editing
+      (function wireCanvasTouchGestures() {
+        const ts = {
+          mode: 'idle',
+          suppressUntilZero: false,
+          startX: 0, startY: 0,
+          lastX: 0, lastY: 0,
+          moved: false,
+          lastTapTime: 0, lastTapX: 0, lastTapY: 0,
+          pinchStartDist: 1, pinchStartZoom: 1,
+          pinchLastMidX: 0, pinchLastMidY: 0
+        };
+
+        function cancelActiveOneFingerInteractions() {
+          if (state.draggingLayer) {
+            if (!state.draggingLayer.moved) {
+              state.draggingLayer.layer.offsetX = state.draggingLayer.origOffX;
+              state.draggingLayer.layer.offsetY = state.draggingLayer.origOffY;
+            }
+            state.draggingLayer = null;
+          }
+          state.isPanning = false;
+          state.dragStart = null;
+          state.draggingBoxDraft = null;
+          state.draggingQuadCorner = null;
+          state.draggingRotation = null;
+          state.draggingWmResize = null;
+        }
+
+        function fireSyntheticMouse(target, type, clientX, clientY, buttons) {
+          const ev = new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX,
+            clientY,
+            button: 0,
+            buttons
+          });
+          target.dispatchEvent(ev);
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 0) return;
+          e.preventDefault();
+          if (typeof closeAllMenus === 'function') closeAllMenus();
+
+          if (e.touches.length >= 2) {
+            cancelActiveOneFingerInteractions();
+            const t1 = e.touches[0], t2 = e.touches[1];
+            ts.mode = 'pinch';
+            ts.suppressUntilZero = true;
+            ts.lastTapTime = 0;
+            ts.pinchStartDist = Math.max(8, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+            ts.pinchStartZoom = state.zoom;
+            ts.pinchLastMidX = (t1.clientX + t2.clientX) / 2;
+            ts.pinchLastMidY = (t1.clientY + t2.clientY) / 2;
+            render();
+            return;
+          }
+
+          if (ts.suppressUntilZero) return;
+
+          const t = e.touches[0];
+          ts.mode = 'single';
+          ts.startX = t.clientX; ts.startY = t.clientY;
+          ts.lastX = t.clientX; ts.lastY = t.clientY;
+          ts.moved = false;
+
+          // If editing text inline, tapping canvas commits & closes cleanly without pasting a new bubble
+          if (state.editingLayerId) {
+            closeInlineEditor(true);
+            ts.suppressUntilZero = true;
+            return;
+          }
+
+          // Reliable double-tap to edit text inline (or open Watermark Studio for WM layers)
+          const now = Date.now();
+          if (now - ts.lastTapTime < 340 && Math.hypot(t.clientX - ts.lastTapX, t.clientY - ts.lastTapY) < 32) {
+            const pt = screenToImage(t.clientX, t.clientY);
+            const hit = hitTestLayer(pt.x, pt.y);
+            if (hit) {
+              ts.lastTapTime = 0;
+              ts.suppressUntilZero = true;
+              if (!isWatermarkLayer(hit)) {
+                if (typeof typerConfig === 'undefined' || typerConfig.doubleClickEdit) {
+                  state.selectedLayerId = hit.id;
+                  syncAllUI(); render();
+                  openInlineEditor(hit);
+                }
+              } else {
+                state.selectedLayerId = hit.id;
+                syncAllUI(); render();
+                setRightTab('studio', true);
+              }
+              return;
+            }
+          }
+
+          fireSyntheticMouse(canvas, 'mousedown', t.clientX, t.clientY, 1);
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+          if (e.touches.length === 0) return;
+          e.preventDefault();
+
+          if (e.touches.length >= 2) {
+            const t1 = e.touches[0], t2 = e.touches[1];
+            const midX = (t1.clientX + t2.clientX) / 2;
+            const midY = (t1.clientY + t2.clientY) / 2;
+            const dist = Math.max(8, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+
+            if (ts.mode !== 'pinch') {
+              cancelActiveOneFingerInteractions();
+              ts.mode = 'pinch';
+              ts.suppressUntilZero = true;
+              ts.pinchStartDist = dist;
+              ts.pinchStartZoom = state.zoom;
+              ts.pinchLastMidX = midX;
+              ts.pinchLastMidY = midY;
+              return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const sx = midX - rect.left;
+            const sy = midY - rect.top;
+
+            // 2-finger pan
+            state.panX += (midX - ts.pinchLastMidX);
+            state.panY += (midY - ts.pinchLastMidY);
+
+            // 2-finger pinch zoom anchored at live midpoint
+            const nextZoom = clamp(ts.pinchStartZoom * (dist / ts.pinchStartDist), 0.12, 4.5);
+            const ratio = nextZoom / state.zoom;
+            state.panX = sx - (sx - state.panX) * ratio;
+            state.panY = sy - (sy - state.panY) * ratio;
+            state.zoom = nextZoom;
+
+            ts.pinchLastMidX = midX;
+            ts.pinchLastMidY = midY;
+            clampPan();
+            updateStatusBar();
+            render();
+            return;
+          }
+
+          if (ts.mode === 'single' && !ts.suppressUntilZero && e.touches.length === 1) {
+            const t = e.touches[0];
+            ts.lastX = t.clientX; ts.lastY = t.clientY;
+            if (Math.hypot(t.clientX - ts.startX, t.clientY - ts.startY) > 10) ts.moved = true;
+            fireSyntheticMouse(window, 'mousemove', t.clientX, t.clientY, 1);
+          }
+        }, { passive: false });
+
+        function endTouch(e) {
+          if (ts.mode === 'single' && !ts.suppressUntilZero && e.touches.length === 0) {
+            fireSyntheticMouse(window, 'mouseup', ts.lastX, ts.lastY, 0);
+            if (!ts.moved) {
+              ts.lastTapTime = Date.now();
+              ts.lastTapX = ts.lastX;
+              ts.lastTapY = ts.lastY;
+            }
+          }
+          if (e.touches.length === 0) {
+            ts.mode = 'idle';
+            ts.suppressUntilZero = false;
+          }
+        }
+        canvas.addEventListener('touchend', endTouch, { passive: true });
+        canvas.addEventListener('touchcancel', (e) => {
+          cancelActiveOneFingerInteractions();
+          endTouch(e);
+          render();
+        }, { passive: true });
+
+        // Keep canvas sized cleanly when mobile on-screen keyboard appears/hides
+        if (window.visualViewport) {
+          let vvTimer = null;
+          window.visualViewport.addEventListener('resize', () => {
+            clearTimeout(vvTimer);
+            vvTimer = setTimeout(() => { resizeCanvas(); }, 80);
+          });
+        }
+      })();
 
       // Wire Interactive Stage Scrollbars (drag thumb or click track!)
       (function wireStageScrollbars() {
@@ -8001,7 +8483,15 @@
       function setRightTab(tab, forceOpen = false) {
         const upper = $('rightUpperDrawer');
         const sidebar = $('sidebarRight');
-        if (sidebar.classList.contains('collapsed')) {
+        if (window.innerWidth <= 960) {
+          sidebar.classList.remove('collapsed', 'floating');
+          const ws = $('mainWorkspace');
+          const wasMobileOpen = ws && ws.classList.contains('mob-right-open');
+          if (!wasMobileOpen) {
+            if (typeof setMobilePanelOpen === 'function') setMobilePanelOpen('right', true);
+            forceOpen = true;
+          }
+        } else if (sidebar.classList.contains('collapsed')) {
           sidebar.classList.remove('collapsed');
           $('resizerRight').classList.remove('hidden');
           setTimeout(resizeCanvas, 30);
@@ -8043,9 +8533,39 @@
         document.querySelectorAll('.right-rail-btn[data-drawer]').forEach(b => b.classList.remove('active'));
       });
 
-      // Top Desktop Dropdown Menubar
+      // Top Dropdown Menubar (desktop absolute + mobile viewport-clamped fixed so scrollable bar never clips menus)
+      function resetMenuDropdownPosition(item) {
+        const drop = item.querySelector(':scope > .menu-dropdown');
+        if (!drop) return;
+        drop.style.position = '';
+        drop.style.top = '';
+        drop.style.left = '';
+        drop.style.right = '';
+        drop.style.maxHeight = '';
+        drop.style.overflowY = '';
+      }
+      function positionOpenMenuDropdown(item) {
+        const drop = item.querySelector(':scope > .menu-dropdown');
+        const trigger = item.querySelector(':scope > button');
+        if (!drop || !trigger) return;
+        if (window.innerWidth > 960) { resetMenuDropdownPosition(item); return; }
+        const r = trigger.getBoundingClientRect();
+        drop.style.position = 'fixed';
+        drop.style.right = 'auto';
+        const topPx = Math.round(r.bottom + 3);
+        drop.style.top = topPx + 'px';
+        drop.style.maxHeight = Math.max(140, Math.round(window.innerHeight - topPx - 12)) + 'px';
+        drop.style.overflowY = 'auto';
+        const dropW = Math.min(drop.offsetWidth || 236, window.innerWidth - 16);
+        let leftPx = drop.classList.contains('align-right') ? (r.right - dropW) : r.left;
+        leftPx = clamp(Math.round(leftPx), 8, Math.max(8, Math.round(window.innerWidth - dropW - 8)));
+        drop.style.left = leftPx + 'px';
+      }
       function closeAllMenus() {
-        document.querySelectorAll('.menu-item.open').forEach(m => m.classList.remove('open'));
+        document.querySelectorAll('.menu-item.open').forEach(m => {
+          m.classList.remove('open');
+          resetMenuDropdownPosition(m);
+        });
       }
       document.querySelectorAll('.menu-item').forEach(item => {
         const trigger = item.querySelector(':scope > button');
@@ -8053,12 +8573,17 @@
           e.stopPropagation();
           const wasOpen = item.classList.contains('open');
           closeAllMenus();
-          if (!wasOpen) item.classList.add('open');
+          if (!wasOpen) {
+            item.classList.add('open');
+            positionOpenMenuDropdown(item);
+          }
         });
         item.addEventListener('mouseenter', () => {
+          if (isCoarsePointer()) return;
           if (document.querySelector('.menu-item.open') && !item.classList.contains('open')) {
             closeAllMenus();
             item.classList.add('open');
+            positionOpenMenuDropdown(item);
           }
         });
         item.querySelectorAll('.menu-action').forEach(act => {
@@ -8126,15 +8651,11 @@
       $('btnSessionResume').addEventListener('click', () => { if (pendingSavedSession) restoreSavedSession(pendingSavedSession); });
       $('btnSessionDiscard').addEventListener('click', () => clearSavedSession(true));
 
-      // Contextual Options Bar buttons
-      $('btnOptDeleteSel').addEventListener('click', () => {
+      function deleteSelectedLayerAction() {
         const sel = getSelectedLayer(); if (!sel) return;
         state.layers = state.layers.filter(l => l.id !== sel.id);
         state.selectedLayerId = null; pushHistory('Eliminar capa'); syncAllUI(); render();
-      });
-      $('btnOptAutoPersp').addEventListener('click', () => $('btnAutoDetectPersp').click());
-      $('btnOptToggleQuad').addEventListener('click', () => $('btnTogglePerspQuad').click());
-      $('btnOptResetPersp').addEventListener('click', () => $('btnResetTransform').click());
+      }
 
       // TypeR Collapsible Disclosures (TextShapeR & Estilos)
       $('btnToggleShaper').addEventListener('click', () => {
@@ -8149,7 +8670,7 @@
       // History drawer & Layers footer shortcuts
       $('btnHistUndo').addEventListener('click', () => restoreHistory(state.historyIndex - 1));
       $('btnHistRedo').addEventListener('click', () => restoreHistory(state.historyIndex + 1));
-      $('btnLayersFooterDel').addEventListener('click', () => $('btnOptDeleteSel').click());
+      $('btnLayersFooterDel').addEventListener('click', deleteSelectedLayerAction);
 
       // Warp, Transform & Perspective
       $('selWarpType').addEventListener('change', (e) => {
@@ -9002,8 +9523,51 @@
 
       $('btnExportPsd').addEventListener('click', exportPsd);
       $('btnSaveProject').addEventListener('click', saveProjectJson);
-      $('btnToggleLeft').addEventListener('click', () => { $('sidebarLeft').classList.toggle('mobile-open'); $('sidebarRight').classList.remove('mobile-open'); });
-      $('btnToggleRight').addEventListener('click', () => { $('sidebarRight').classList.toggle('mobile-open'); $('sidebarLeft').classList.remove('mobile-open'); });
+      function syncMobileSplitPanels(triggerResize = true) {
+        const ws = $('mainWorkspace');
+        if (!ws) return;
+        const leftOpen = ws.classList.contains('mob-left-open');
+        const rightOpen = ws.classList.contains('mob-right-open');
+        $('sidebarLeft').classList.toggle('mobile-open', leftOpen);
+        $('sidebarRight').classList.toggle('mobile-open', rightOpen);
+        $('btnToggleLeft').classList.toggle('active', leftOpen);
+        $('btnToggleRight').classList.toggle('active', rightOpen);
+        if (triggerResize) {
+          requestAnimationFrame(() => { resizeCanvas(); });
+          setTimeout(() => { resizeCanvas(); }, 60);
+        }
+      }
+      function setMobilePanelOpen(side, isOpen) {
+        const ws = $('mainWorkspace');
+        if (!ws) return;
+        const panel = side === 'left' ? $('sidebarLeft') : $('sidebarRight');
+        if (panel) {
+          panel.classList.remove('collapsed', 'floating');
+          panel.style.left = ''; panel.style.top = ''; panel.style.height = '';
+        }
+        ws.classList.toggle(side === 'left' ? 'mob-left-open' : 'mob-right-open', !!isOpen);
+        syncMobileSplitPanels(true);
+      }
+      function toggleMobilePanel(side) {
+        const ws = $('mainWorkspace');
+        if (!ws) return;
+        const cls = side === 'left' ? 'mob-left-open' : 'mob-right-open';
+        setMobilePanelOpen(side, !ws.classList.contains(cls));
+      }
+      function resetMobileSplitPanels() {
+        const ws = $('mainWorkspace');
+        if (!ws) return;
+        if (!ws.classList.contains('mob-left-open') && !ws.classList.contains('mob-right-open')) return;
+        ws.classList.remove('mob-left-open', 'mob-right-open');
+        syncMobileSplitPanels(true);
+      }
+      $('btnToggleLeft').addEventListener('click', () => toggleMobilePanel('left'));
+      $('btnToggleRight').addEventListener('click', () => toggleMobilePanel('right'));
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 960) resetMobileSplitPanels();
+        const openMenu = document.querySelector('.menu-item.open');
+        if (openMenu) positionOpenMenuDropdown(openMenu);
+      });
 
       // Unified Script Editor live listeners (native Ctrl+A, Backspace, Paste!)
       (function wireUnifiedScriptEditor() {
@@ -9310,7 +9874,7 @@
           const k = e.key.toLowerCase();
           if (k === 'v') { e.preventDefault(); setActiveTool('select'); return; }
           if (k === 't') { e.preventDefault(); setActiveTool('text'); return; }
-          if (k === 'p') { e.preventDefault(); setActiveTool('perspective'); return; }
+          if (k === 'p') { e.preventDefault(); setRightTab('transform', true); return; }
           if (k === 'h') { e.preventDefault(); setActiveTool('hand'); return; }
           if (k === 'r') { e.preventDefault(); toggleRawOverlay(); return; }
         }
