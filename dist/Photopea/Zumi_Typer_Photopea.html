@@ -794,27 +794,88 @@
     }
     .raw-overlay-pill.visible { display: flex; }
 
-    /* CONTEXTUAL BOTTOM TEXT MODE BAR — ONLY visible when activeTool === 'text' (T)! */
+    /* CONTEXTUAL BOTTOM BAR (Modes + Selected Folder Quick Styles — Capishot style!) */
     .floating-mode-bar {
-      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
-      display: none; align-items: center; gap: 2px;
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: none; align-items: center; gap: 4px;
+      max-width: calc(100% - 34px);
+      overflow-x: auto; overflow-y: hidden;
       background: rgba(24, 24, 29, 0.96);
       border: 1px solid var(--border-strong);
-      padding: 3px; border-radius: 7px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58);
+      padding: 4px 5px; border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62);
       z-index: 22;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.22) transparent;
     }
+    .floating-mode-bar::-webkit-scrollbar { height: 5px; }
+    .floating-mode-bar::-webkit-scrollbar-track { background: transparent; }
+    .floating-mode-bar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 999px; }
+    .floating-mode-bar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.35); }
     .floating-mode-bar.visible { display: flex; }
     .mode-pill {
-      height: 25px; padding: 0 11px; border-radius: 5px;
-      border: none; background: transparent;
+      height: 25px; padding: 0 10px; border-radius: 5px;
+      border: 1px solid transparent; background: transparent;
       color: var(--text-secondary); font-family: inherit;
       font-size: 11.5px; font-weight: 500; cursor: pointer;
-      white-space: nowrap; transition: background 0.1s, color 0.1s;
+      white-space: nowrap; flex-shrink: 0;
+      transition: background 0.1s, color 0.1s, border-color 0.1s;
     }
-    .mode-pill:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
+    .mode-pill:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.06); }
     .mode-pill.active {
-      background: #2f2f39; color: #ffffff;
+      background: #2f2f39; color: #ffffff; border-color: rgba(255,255,255,0.12);
+    }
+    .floating-mode-sep {
+      width: 1px; height: 18px; background: var(--border-strong);
+      margin: 0 3px; flex-shrink: 0;
+    }
+    .floating-mode-sep[hidden] { display: none !important; }
+    .bottom-styles-strip {
+      display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+    }
+    .bottom-style-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 25px; padding: 0 11px; border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #22222b;
+      color: var(--text-secondary); font-family: inherit;
+      font-size: 11.5px; font-weight: 500; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .bottom-style-pill:hover {
+      background: #2b2b36; color: #ffffff; border-color: rgba(255, 255, 255, 0.22);
+    }
+    .bottom-style-pill.active {
+      background: rgba(124, 92, 255, 0.24);
+      border-color: rgba(167, 139, 250, 0.72);
+      color: #ffffff;
+    }
+    .bottom-style-prefix {
+      font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 3px;
+      background: rgba(255,255,255,0.09); color: var(--text-main);
+    }
+    .style-folder.active-folder {
+      border-color: rgba(139, 92, 246, 0.45);
+      background: rgba(139, 92, 246, 0.05);
+    }
+    .style-folder.active-folder .style-folder-hdr {
+      color: #e9d5ff;
+    }
+    .style-folder-actions {
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .style-folder-del {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; border-radius: 3px; border: none;
+      background: transparent; color: var(--text-dim); cursor: pointer;
+      opacity: 0; transition: opacity 0.12s, color 0.12s, background 0.12s;
+    }
+    .style-folder-hdr:hover .style-folder-del { opacity: 1; }
+    .style-folder-del:hover { color: var(--danger); background: rgba(239,68,68,0.14); }
+    .styles-empty-hint {
+      font-size: 11px; line-height: 1.45; color: var(--text-dim);
+      padding: 8px 6px;
     }
 
     /* Inline editor on double click */
@@ -1351,11 +1412,6 @@
               <span class="menu-action-left"><i data-lucide="trash-2" width="13" height="13"></i> Eliminar todas las imágenes</span>
               <span class="menu-shortcut"></span>
             </button>
-            <div class="menu-sep"></div>
-            <button class="menu-action" id="btnLoadDemo" type="button">
-              <span class="menu-action-left"><i data-lucide="rotate-ccw" width="13" height="13"></i> Cargar página demo</span>
-              <span class="menu-shortcut"></span>
-            </button>
           </div>
         </div>
 
@@ -1474,6 +1530,10 @@
               <span class="menu-action-left"><i data-lucide="panel-right" width="13" height="13"></i> Mostrar / ocultar Capas e Inspector</span>
               <span class="menu-shortcut"></span>
             </button>
+            <button class="menu-action" id="btnMenuToggleBottomBar" type="button">
+              <span class="menu-action-left"><i data-lucide="panel-bottom" width="13" height="13"></i> Barra inferior de estilos</span>
+              <span class="menu-shortcut" id="lblBottomBarMenuState">✓</span>
+            </button>
             <div class="menu-sep"></div>
             <button class="menu-action" id="btnMenuResetPanels" type="button">
               <span class="menu-action-left"><i data-lucide="layout-panel-left" width="13" height="13"></i> Restablecer espacio de trabajo</span>
@@ -1484,7 +1544,7 @@
       </div>
 
       <div class="menubar-center">
-        <span class="doc-center-name" id="lblCenterDocName">01_demo_zumi.jpg</span>
+        <span class="doc-center-name" id="lblCenterDocName">Sin imagen</span>
         <span class="session-status-pill" id="lblSessionStatus" title="Autoguardado automático en IndexedDB">
           <span class="session-dot"></span>
           <span id="lblSessionStatusText">Local</span>
@@ -1839,7 +1899,7 @@
 
             <div class="typer-line-preview">
               <div class="typer-line-meta">
-                <span id="lblActiveStyleBadge">Estilo: Diálogo</span>
+                <span id="lblActiveStyleBadge">Estilo: —</span>
               </div>
               <div class="typer-line-text" id="lblActiveLinePreview">—</div>
             </div>
@@ -1969,7 +2029,7 @@
               <p>Arrastra tus páginas limpias aquí (JPG / PNG / WebP) o cárgalas desde tu equipo para comenzar a typear.</p>
               <div style="display:flex;gap:8px;margin-top:4px;">
                 <button class="btn btn-primary" id="btnEmptyOpenPages" type="button">Abrir páginas…</button>
-                <button class="btn" id="btnEmptyLoadDemo" type="button">Cargar demo</button>
+                <button class="btn" id="btnEmptyOpenJson" type="button">Importar JSON OCR…</button>
               </div>
             </div>
           </div>
@@ -1987,12 +2047,14 @@
             <textarea id="inlineEditorTextarea" spellcheck="false"></textarea>
           </div>
 
-          <!-- CONTEXTUAL BOTTOM TEXT MODE BAR — ONLY visible when Text tool (T) is active! -->
+          <!-- CONTEXTUAL BOTTOM BAR (Modes + Selected Folder Quick Styles — toggleable in Ventana) -->
           <div class="floating-mode-bar visible" id="textToolModeBar">
             <button class="mode-pill" id="modeFloating" data-mode="floating">Texto flotante</button>
             <button class="mode-pill" id="modeNarration" data-mode="narration">Texto narración</button>
             <button class="mode-pill active" id="modeBubble" data-mode="bubble">Texto globo</button>
             <button class="mode-pill" id="modeMultiBubble" data-mode="multibubble" title="Detecta globos unidos y reparte las líneas en cada lóbulo">Multiglobo</button>
+            <div class="floating-mode-sep" id="bottomBarStylesSep" hidden></div>
+            <div class="bottom-styles-strip" id="bottomBarStylesList"></div>
           </div>
         </main>
       </div>
@@ -2862,68 +2924,16 @@
         { name: 'Acero', c1: '#f8fafc', c2: '#475569', angle: 90 }
       ];
 
-      const DEFAULT_FOLDERS = [
-        { id: 'folder_general', name: 'General', collapsed: false },
-        { id: 'folder_sfx', name: 'SFX y Pantallas', collapsed: false }
-      ];
+      const BASE_TOOL_STYLE = {
+        id: '_base_tool', folderId: '', name: 'Base', prefix: '', prefixes: [], dot: '#a882ff',
+        mode: 'bubble', fontFamily: 'Comic Neue', fontSize: 28, bold: false, italic: false, uppercase: false,
+        align: 'center', lineHeight: 1.16, shapeBias: 'balanced', color: '#14141d',
+        strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 4, margin: 12, autoFit: true,
+        boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
+      };
 
-      const DEFAULT_STYLES = [
-        {
-          id: 'dialogo', folderId: 'folder_general', name: 'Diálogo', prefix: '', dot: '#a882ff',
-          mode: 'bubble', fontFamily: 'Comic Neue', fontSize: 28, bold: true, italic: false, uppercase: false,
-          align: 'center', lineHeight: 1.16, shapeBias: 'balanced', color: '#14141d',
-          strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 4, margin: 12, autoFit: true,
-          boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
-        },
-        {
-          id: 'pensamiento', folderId: 'folder_general', name: 'Pensamiento', prefix: 'P:', dot: '#60a5fa',
-          mode: 'bubble', fontFamily: 'Comic Neue', fontSize: 25, bold: false, italic: true, uppercase: false,
-          align: 'center', lineHeight: 1.18, shapeBias: 'balanced', color: '#2b2b3d',
-          strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 3, margin: 14, autoFit: true,
-          boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
-        },
-        {
-          id: 'grito', folderId: 'folder_general', name: 'Grito', prefix: 'G:', dot: '#f87171',
-          mode: 'bubble', fontFamily: 'Bangers', fontSize: 38, bold: false, italic: false, uppercase: true,
-          align: 'center', lineHeight: 1.08, shapeBias: 'balanced', color: '#111116',
-          strokeEnabled: true, strokeColor: '#ffffff', strokeWidth: 4, margin: 10, autoFit: true,
-          boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
-        },
-        {
-          id: 'narracion', folderId: 'folder_general', name: 'Narración', prefix: 'N:', dot: '#fbbf24',
-          mode: 'narration', fontFamily: 'Nunito', fontSize: 21, bold: true, italic: false, uppercase: false,
-          align: 'center', lineHeight: 1.2, shapeBias: 'balanced', color: '#181822',
-          strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 3, margin: 10, autoFit: true,
-          boxBgEnabled: true, boxBgColor: '#fdfbf7', fx: makeDefaultFx(), warp: makeDefaultWarp()
-        },
-        {
-          id: 'flotante', folderId: 'folder_general', name: 'Flotante', prefix: 'F:', dot: '#e2e8f0',
-          mode: 'floating', fontFamily: 'Patrick Hand', fontSize: 30, bold: true, italic: false, uppercase: false,
-          align: 'center', lineHeight: 1.15, shapeBias: 'balanced', color: '#161621',
-          strokeEnabled: true, strokeColor: '#ffffff', strokeWidth: 6, margin: 8, autoFit: false,
-          boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
-        },
-        {
-          id: 'sfx', folderId: 'folder_sfx', name: 'SFX Fuego', prefix: 'SFX:', dot: '#fb923c',
-          mode: 'floating', fontFamily: 'Bangers', fontSize: 58, bold: false, italic: false, uppercase: true,
-          align: 'center', lineHeight: 1.05, shapeBias: 'wide', color: '#ff4d2e',
-          strokeEnabled: true, strokeColor: '#190b18', strokeWidth: 6, margin: 8, autoFit: false,
-          boxBgEnabled: false, boxBgColor: '#ffffff',
-          fx: makeDefaultFx({
-            gradEnabled: true, gradColor1: '#ff3b2f', gradColor2: '#ffd22e', gradAngle: 90,
-            shadowEnabled: true, shadowColor: '#000000', shadowOpacity: 80, shadowX: 4, shadowY: 6, shadowBlur: 6,
-            glowEnabled: true, glowColor: '#ff7a1a', glowBlur: 14, glowStrength: 2
-          }),
-          warp: makeDefaultWarp({ type: 'flag', bend: 24 })
-        },
-        {
-          id: 'celular', folderId: 'folder_sfx', name: 'Celular / Cartel', prefix: 'TEL:', dot: '#f3b6c2',
-          mode: 'perspective', fontFamily: 'Inter', fontSize: 22, bold: true, italic: false, uppercase: false,
-          align: 'center', lineHeight: 1.24, shapeBias: 'balanced', color: '#1e1b2e',
-          strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 2, margin: 14, autoFit: true,
-          boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
-        }
-      ];
+      const DEFAULT_FOLDERS = [];
+      const DEFAULT_STYLES = [];
 
       function normalizeAlign(val) {
         const a = String(val || 'center').trim().toLowerCase();
@@ -2987,7 +2997,7 @@
         return {
           ...raw,
           _zumiNorm: true,
-          folderId: raw.folderId || 'folder_general',
+          folderId: raw.folderId || '',
           prefix: primaryPrefix,
           prefixes: prefixesArr.length ? prefixesArr : (primaryPrefix ? [primaryPrefix] : []),
           fontFamily,
@@ -3018,7 +3028,7 @@
         batchExportBusy: false,
 
         // Current page active pointers (mirrored from pages[activePageIndex])
-        imageName: 'demo_pagina_14.jpg',
+        imageName: 'Sin imagen',
         imgWidth: 920,
         imgHeight: 1420,
         bgCanvas: null,
@@ -3059,11 +3069,13 @@
         tolerance: 38,
         jpgQuality: 85,
 
-        toolStyle: cloneStyle(DEFAULT_STYLES[0]),
+        toolStyle: cloneStyle(BASE_TOOL_STYLE),
         lockedTopProps: {},
-        activeStyleId: 'dialogo',
-        styleFolders: DEFAULT_FOLDERS.map(f => ({ ...f })),
-        styles: DEFAULT_STYLES.map(cloneStyle),
+        activeStyleId: '',
+        activeStyleFolderId: '',
+        showBottomBar: true,
+        styleFolders: [],
+        styles: [],
         fxAslPresets: DEFAULT_FX_ASL_PRESETS.map(p => ({ ...p, fx: makeDefaultFx(p.fx) })),
         editingStyleId: null,
 
@@ -3116,7 +3128,8 @@
         try {
           localStorage.setItem('zumi_typer_lib_v3', JSON.stringify({
             folders: state.styleFolders,
-            styles: state.styles
+            styles: state.styles,
+            activeFolderId: state.activeStyleFolderId || ''
           }));
         } catch (_) {}
       }
@@ -3209,19 +3222,42 @@
         } catch (_) {}
       }
 
+      const LEGACY_DEMO_STYLE_IDS = new Set(['dialogo', 'pensamiento', 'grito', 'narracion', 'flotante', 'sfx', 'celular']);
+      const LEGACY_DEMO_FOLDER_IDS = new Set(['folder_general', 'folder_sfx']);
+
       function loadStylesFromStorage() {
         try {
           const raw = localStorage.getItem('zumi_typer_lib_v3');
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.folders) && parsed.folders.length) state.styleFolders = parsed.folders;
-            if (Array.isArray(parsed.styles) && parsed.styles.length) {
-              const needsSave = parsed.styles.some(st => !st || !st._zumiNorm || st.align !== normalizeAlign(st.align));
+            if (Array.isArray(parsed.folders)) state.styleFolders = parsed.folders;
+            if (Array.isArray(parsed.styles)) {
               state.styles = parsed.styles.map(cloneStyle);
-              if (needsSave) saveStylesToStorage();
             }
+            if (parsed.activeFolderId) state.activeStyleFolderId = parsed.activeFolderId;
+          }
+          // One-time safe cleanup: remove legacy built-in demo folders/styles while preserving all user-created & imported ones
+          if (!localStorage.getItem('zumi_typer_demos_removed_v13')) {
+            state.styles = state.styles.filter(st => !LEGACY_DEMO_STYLE_IDS.has(st.id));
+            state.styleFolders = state.styleFolders.filter(fl =>
+              !LEGACY_DEMO_FOLDER_IDS.has(fl.id) || state.styles.some(st => st.folderId === fl.id)
+            );
+            localStorage.setItem('zumi_typer_demos_removed_v13', '1');
+            saveStylesToStorage();
+          }
+          // Pick valid active folder
+          if (!state.styleFolders.some(f => f.id === state.activeStyleFolderId)) {
+            const firstWithStyles = state.styleFolders.find(f => state.styles.some(st => st.folderId === f.id));
+            state.activeStyleFolderId = (firstWithStyles || state.styleFolders[0])?.id || '';
+          }
+          if (!state.styles.some(s => s.id === state.activeStyleId)) {
+            state.activeStyleId = '';
           }
         } catch (_) {}
+        try {
+          const prefBar = localStorage.getItem('zumi_typer_show_bottom_bar_v1');
+          state.showBottomBar = prefBar !== 'false';
+        } catch (_) { state.showBottomBar = true; }
         loadFxAslFromStorage();
       }
 
@@ -3350,195 +3386,6 @@
 
         fitCanvasToStage();
         syncAllUI();
-      }
-
-      // ============================================================
-      // DEMO MULTI-PAGE CHAPTER (Clean Pages + Simulated Korean RAWs!)
-      // ============================================================
-      function buildDemoPage1Canvas(includeKoreanRaw) {
-        const W = 920, H = 1420;
-        const off = document.createElement('canvas');
-        off.width = W; off.height = H;
-        const c = off.getContext('2d');
-
-        c.fillStyle = '#ffffff';
-        c.fillRect(0, 0, W, H);
-
-        // Panel 1
-        c.save();
-        const p1 = { x: 48, y: 40, w: 824, h: 600 };
-        const grad1 = c.createLinearGradient(p1.x, p1.y, p1.x, p1.y + p1.h);
-        grad1.addColorStop(0, '#eef0fb'); grad1.addColorStop(1, '#f8edf2');
-        c.fillStyle = grad1; c.fillRect(p1.x, p1.y, p1.w, p1.h);
-        c.strokeStyle = 'rgba(130, 120, 170, 0.16)'; c.lineWidth = 2;
-        for (let i = 0; i < 18; i++) {
-          c.beginPath(); c.moveTo(p1.x + i * 48, p1.y); c.lineTo(p1.x + i * 48 - 110, p1.y + p1.h); c.stroke();
-        }
-        c.fillStyle = '#2d2438';
-        c.beginPath(); c.arc(255, 555, 92, Math.PI, 0); c.lineTo(375, 640); c.lineTo(135, 640); c.closePath(); c.fill();
-        c.fillStyle = '#8d2b3b'; c.beginPath(); c.arc(255, 502, 72, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#f8e5dc'; c.beginPath(); c.ellipse(255, 520, 48, 54, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#8d2b3b';
-        c.beginPath();
-        c.moveTo(200, 496); c.lineTo(220, 444); c.lineTo(246, 484); c.lineTo(270, 440);
-        c.lineTo(294, 488); c.lineTo(314, 462); c.lineTo(306, 510); c.lineTo(282, 490);
-        c.lineTo(255, 511); c.lineTo(226, 488); c.closePath(); c.fill();
-        c.strokeStyle = '#14141c'; c.lineWidth = 5; c.strokeRect(p1.x, p1.y, p1.w, p1.h);
-        c.restore();
-
-        drawOvalBubble(c, 260, 190, 162, 106, { x: 248, y: 336 });
-        drawOvalBubble(c, 640, 315, 184, 126, { x: 525, y: 458 });
-
-        // Panel 2
-        c.save();
-        const p2 = { x: 48, y: 684, w: 824, h: 688 };
-        const grad2 = c.createLinearGradient(p2.x, p2.y, p2.x + p2.w, p2.y + p2.h);
-        grad2.addColorStop(0, '#27213a'); grad2.addColorStop(1, '#46345c');
-        c.fillStyle = grad2; c.fillRect(p2.x, p2.y, p2.w, p2.h);
-        c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = 2;
-        const cx2 = p2.x + p2.w * 0.45, cy2 = p2.y + p2.h * 0.52;
-        for (let a = 0; a < Math.PI * 2; a += 0.13) {
-          c.beginPath(); c.moveTo(cx2 + Math.cos(a) * 160, cy2 + Math.sin(a) * 160);
-          c.lineTo(cx2 + Math.cos(a) * 540, cy2 + Math.sin(a) * 540); c.stroke();
-        }
-        c.strokeStyle = '#14141c'; c.lineWidth = 5; c.strokeRect(p2.x, p2.y, p2.w, p2.h);
-        c.restore();
-
-        drawSpikyBubble(c, 270, 888, 178, 124, 15);
-        c.save();
-        c.fillStyle = '#fdfbf7'; c.strokeStyle = '#14141c'; c.lineWidth = 4;
-        c.fillRect(548, 720, 290, 102); c.strokeRect(548, 720, 290, 102);
-        c.restore();
-
-        // Tilted Smartphone
-        const phoneOuter = [[532, 916], [798, 868], [848, 1296], [568, 1344]];
-        const phoneScreen = [[554, 954], [782, 912], [824, 1248], [588, 1292]];
-        c.save();
-        c.fillStyle = '#14141f'; c.strokeStyle = '#090910'; c.lineWidth = 5;
-        c.beginPath(); phoneOuter.forEach(([px, py], i) => i === 0 ? c.moveTo(px, py) : c.lineTo(px, py)); c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = '#f2f4ff'; c.strokeStyle = '#2d2b42'; c.lineWidth = 3;
-        c.beginPath(); phoneScreen.forEach(([px, py], i) => i === 0 ? c.moveTo(px, py) : c.lineTo(px, py)); c.closePath(); c.fill(); c.stroke();
-        c.strokeStyle = '#524e6e'; c.lineWidth = 4; c.beginPath(); c.moveTo(640, 918); c.lineTo(694, 908); c.stroke();
-        c.restore();
-
-        // If RAW version, paint original Korean text & SFX so user can test RAW comparator (R)!
-        if (includeKoreanRaw) {
-          c.save();
-          c.fillStyle = '#d946ef';
-          c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.font = '700 28px sans-serif';
-          c.fillText('안녕! 잘 지냈어?', 260, 190);
-          c.fillText('이제 원고 비교도', 640, 295);
-          c.fillText('바로 할 수 있어!', 640, 335);
-          c.font = '800 34px sans-serif';
-          c.fillText('말도 안 돼!!', 270, 888);
-          c.font = '700 22px sans-serif';
-          c.fillText('그날 밤 울린 휴대폰...', 693, 770);
-          c.save();
-          c.translate(290, 1210); c.rotate(-0.21);
-          c.font = '900 54px sans-serif';
-          c.fillStyle = '#fb923c';
-          c.fillText('지이잉!', 0, 0);
-          c.restore();
-          c.restore();
-        }
-        return off;
-      }
-
-      function buildDemoPage2Canvas(includeKoreanRaw) {
-        const W = 920, H = 960;
-        const off = document.createElement('canvas');
-        off.width = W; off.height = H;
-        const c = off.getContext('2d');
-        c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
-        c.save();
-        const p = { x: 48, y: 44, w: 824, h: 868 };
-        const grad = c.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
-        grad.addColorStop(0, '#f3e8ff'); grad.addColorStop(1, '#fce7f3');
-        c.fillStyle = grad; c.fillRect(p.x, p.y, p.w, p.h);
-        c.strokeStyle = '#14141c'; c.lineWidth = 5; c.strokeRect(p.x, p.y, p.w, p.h);
-        c.restore();
-        drawOvalBubble(c, 310, 270, 190, 130, { x: 350, y: 450 });
-        drawOvalBubble(c, 620, 620, 185, 125, { x: 520, y: 780 });
-        if (includeKoreanRaw) {
-          c.save(); c.fillStyle = '#d946ef'; c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.font = '700 28px sans-serif';
-          c.fillText('2페이지 테스트!', 310, 270);
-          c.fillText('워터마크도 자동으로!', 620, 620);
-          c.restore();
-        }
-        return off;
-      }
-
-      function createDemoPage() {
-        const p1Clean = buildDemoPage1Canvas(false);
-        const p1Raw = buildDemoPage1Canvas(true);
-        const p2Clean = buildDemoPage2Canvas(false);
-        const p2Raw = buildDemoPage2Canvas(true);
-
-        state.pages = [
-          {
-            id: uid('page'), name: '01_demo_cap14.jpg', imgWidth: p1Clean.width, imgHeight: p1Clean.height,
-            bgCanvas: p1Clean, bgImageData: p1Clean.getContext('2d').getImageData(0, 0, p1Clean.width, p1Clean.height),
-            rawCanvas: p1Raw, layers: [], history: [], historyIndex: -1
-          },
-          {
-            id: uid('page'), name: '02_demo_cap14.jpg', imgWidth: p2Clean.width, imgHeight: p2Clean.height,
-            bgCanvas: p2Clean, bgImageData: p2Clean.getContext('2d').getImageData(0, 0, p2Clean.width, p2Clean.height),
-            rawCanvas: p2Raw, layers: [], history: [], historyIndex: -1
-          }
-        ];
-
-        state.activePageIndex = 0;
-        const p0 = state.pages[0];
-        state.imageName = p0.name; state.imgWidth = p0.imgWidth; state.imgHeight = p0.imgHeight;
-        state.bgCanvas = p0.bgCanvas; state.bgImageData = p0.bgImageData; state.rawCanvas = p0.rawCanvas;
-        state.layers = []; state.history = []; state.historyIndex = -1;
-
-        // Multi-page TypeR Script with Page tags, ## notes & Prefixes!
-        state.scriptLines = [
-          { id: uid('line'), type: 'page', pageNumber: 1, pageIndex: 0, text: 'Page 1', rawText: 'Page 1', ocrBox: null },
-          { id: uid('line'), type: 'note', pageIndex: 0, text: '## Usa R para ver el RAW original debajo', rawText: '## Usa R para ver el RAW original debajo', ocrBox: null },
-          { id: uid('line'), type: 'line', pageIndex: 0, rawText: '¡Hola! ¿Cómo estás hoy?', text: '¡Hola! ¿Cómo estás hoy?', ocrBox: { x: 112, y: 98, w: 296, h: 184 }, styleId: 'dialogo', prefix: '' },
-          { id: uid('line'), type: 'line', pageIndex: 0, rawText: 'Paneles flotantes, estilos .ASL, prefijos y raws integrados.', text: 'Paneles flotantes, estilos .ASL, prefijos y raws integrados.', ocrBox: { x: 472, y: 204, w: 336, h: 222 }, styleId: 'dialogo', prefix: '' },
-          { id: uid('line'), type: 'line', pageIndex: 0, rawText: 'N: Esa noche vibró su celular...', text: 'Esa noche vibró su celular...', ocrBox: { x: 554, y: 726, w: 278, h: 90 }, styleId: 'narracion', prefix: 'N:' },
-          { id: uid('line'), type: 'line', pageIndex: 0, rawText: 'G: ¡NO PUEDE SER!', text: '¡NO PUEDE SER!', ocrBox: { x: 110, y: 780, w: 320, h: 216 }, styleId: 'grito', prefix: 'G:' },
-          { id: uid('line'), type: 'line', pageIndex: 0, rawText: 'SFX: ¡BZZZ!', text: '¡BZZZ!', ocrBox: { x: 135, y: 1145, w: 310, h: 130 }, styleId: 'sfx', prefix: 'SFX:', rotationHint: -12 },
-          { id: uid('line'), type: 'line', pageIndex: 0, rawText: 'TEL: MENSAJE NUEVO\n¿Nos vemos hoy a las 8?', text: 'MENSAJE NUEVO\n¿Nos vemos hoy a las 8?', ocrBox: { x: 580, y: 960, w: 220, h: 280 }, styleId: 'celular', prefix: 'TEL:' },
-          { id: uid('line'), type: 'page', pageNumber: 2, pageIndex: 1, text: 'Page 2', rawText: 'Page 2', ocrBox: null },
-          { id: uid('line'), type: 'line', pageIndex: 1, rawText: '¡Esta es la página 2 con salto automático!', text: '¡Esta es la página 2 con salto automático!', ocrBox: { x: 135, y: 155, w: 350, h: 230 }, styleId: 'dialogo', prefix: '' },
-          { id: uid('line'), type: 'line', pageIndex: 1, rawText: 'P: Y la marca de agua se pega sola en todo el capítulo...', text: 'Y la marca de agua se pega sola en todo el capítulo...', ocrBox: { x: 450, y: 510, w: 340, h: 220 }, styleId: 'pensamiento', prefix: 'P:' }
-        ];
-
-        state.activeLineIndex = 2;
-        autoPlaceAllFromOcr(true);
-        fitCanvasToStage();
-      }
-
-      function drawOvalBubble(c, cx, cy, rx, ry, tailTip) {
-        c.save(); c.fillStyle = '#ffffff'; c.strokeStyle = '#14141c'; c.lineWidth = 4.5;
-        if (tailTip) {
-          c.beginPath(); c.moveTo(cx - 22, cy + ry * 0.72);
-          c.quadraticCurveTo(cx - 10, cy + ry + 18, tailTip.x, tailTip.y);
-          c.quadraticCurveTo(cx + 22, cy + ry + 8, cx + 26, cy + ry * 0.7);
-          c.closePath(); c.fill(); c.stroke();
-        }
-        c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-        if (tailTip) { c.beginPath(); c.ellipse(cx, cy, rx - 3, ry - 3, 0, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill(); }
-        c.restore();
-      }
-
-      function drawSpikyBubble(c, cx, cy, rx, ry, spikes) {
-        c.save(); c.fillStyle = '#ffffff'; c.strokeStyle = '#14141c'; c.lineWidth = 4.5;
-        c.beginPath();
-        const total = spikes * 2;
-        for (let i = 0; i < total; i++) {
-          const angle = (i / total) * Math.PI * 2;
-          const rScale = i % 2 === 0 ? 1.12 : 0.86;
-          const px = cx + Math.cos(angle) * rx * rScale, py = cy + Math.sin(angle) * ry * rScale;
-          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
-        }
-        c.closePath(); c.fill(); c.stroke(); c.restore();
       }
 
       // ============================================================
@@ -4802,86 +4649,9 @@
       // ============================================================
       function isWatermarkLayer(layer) { return !!(layer && layer.kind === 'watermark'); }
 
-      function makeDemoBannerAsset(name, bgHex, accentHex, id) {
-        const c = document.createElement('canvas');
-        c.width = 136; c.height = 540;
-        const g = c.getContext('2d');
-        g.save();
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(106, 0);
-        g.quadraticCurveTo(132, 0, 132, 28);
-        g.lineTo(132, 512);
-        g.quadraticCurveTo(132, 540, 106, 540);
-        g.lineTo(0, 540);
-        g.closePath();
-        g.fillStyle = bgHex;
-        g.fill();
-        g.lineWidth = 6;
-        g.strokeStyle = accentHex;
-        g.stroke();
-
-        // Top & bottom decorative pills
-        g.fillStyle = accentHex;
-        g.fillRect(0, 24, 18, 492);
-        g.save();
-        g.translate(74, 270);
-        g.rotate(-Math.PI / 2);
-        g.fillStyle = '#ffffff';
-        g.font = '800 36px Inter, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText('ZUMI SCAN', 0, -14);
-        g.fillStyle = accentHex;
-        g.font = '700 18px Inter, sans-serif';
-        g.fillText('zumiscan.blogspot.com', 0, 20);
-        g.restore();
-        g.restore();
-
-        const dataUrl = c.toDataURL('image/png');
-        const imgEl = new Image();
-        imgEl.src = dataUrl;
-        return { id, name, kind: 'banner', scale: 45, opacity: 88, blend: 'source-over', dataUrl, imgEl, naturalW: c.width, naturalH: c.height };
-      }
-
-      function makeDemoLogoAsset(name, mainHex, accentHex, id) {
-        const c = document.createElement('canvas');
-        c.width = 560; c.height = 170;
-        const g = c.getContext('2d');
-        g.save();
-        g.beginPath();
-        const r = 34;
-        g.moveTo(r + 8, 12); g.lineTo(552 - r, 12); g.quadraticCurveTo(552, 12, 552, 12 + r);
-        g.lineTo(552, 158 - r); g.quadraticCurveTo(552, 158, 552 - r, 158);
-        g.lineTo(r + 8, 158); g.quadraticCurveTo(8, 158, 8, 158 - r);
-        g.lineTo(8, 12 + r); g.quadraticCurveTo(8, 12, r + 8, 12); g.closePath();
-        g.fillStyle = 'rgba(22, 16, 36, 0.86)';
-        g.fill();
-        g.lineWidth = 6; g.strokeStyle = mainHex; g.stroke();
-
-        // Star crest
-        g.fillStyle = accentHex;
-        g.beginPath(); g.arc(76, 85, 36, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#181226';
-        g.font = '900 44px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('Z', 76, 87);
-
-        g.fillStyle = '#ffffff';
-        g.font = '800 50px Inter, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-        g.fillText('ZUMI SCAN', 132, 72);
-        g.fillStyle = accentHex;
-        g.font = '700 22px Inter, sans-serif';
-        g.fillText('TRADUCCIÓN · SOLO FANS', 134, 118);
-        g.restore();
-
-        const dataUrl = c.toDataURL('image/png');
-        const imgEl = new Image();
-        imgEl.src = dataUrl;
-        return { id, name, kind: 'logo', scale: 34, opacity: 86, blend: 'source-over', dataUrl, imgEl, naturalW: c.width, naturalH: c.height };
-      }
+      const LEGACY_DEMO_WM_IDS = new Set(['wm_banner_purple', 'wm_banner_pink', 'wm_logo_purple', 'wm_logo_light']);
 
       function initWatermarkLibrary() {
-        let loaded = false;
         try {
           const raw = localStorage.getItem('zumi_typer_watermarks_v4');
           if (raw) {
@@ -4894,27 +4664,25 @@
               });
               state.wmLibrary.banners = hydrate(parsed.banners, 'banner');
               state.wmLibrary.logos = hydrate(parsed.logos, 'logo');
-              state.wmLibrary.activeBannerId = parsed.activeBannerId || (state.wmLibrary.banners[0]?.id || '');
-              state.wmLibrary.activeLogoId = parsed.activeLogoId || (state.wmLibrary.logos[0]?.id || '');
+              state.wmLibrary.activeBannerId = parsed.activeBannerId || '';
+              state.wmLibrary.activeLogoId = parsed.activeLogoId || '';
               state.wmLibrary.bannerSide = parsed.bannerSide === 'right' ? 'right' : 'left';
               state.wmLibrary.autoStampOnOcr = parsed.autoStampOnOcr !== false;
-              loaded = state.wmLibrary.banners.length > 0 || state.wmLibrary.logos.length > 0;
             }
           }
+          if (!localStorage.getItem('zumi_typer_wm_demos_removed_v13')) {
+            state.wmLibrary.banners = state.wmLibrary.banners.filter(w => !LEGACY_DEMO_WM_IDS.has(w.id));
+            state.wmLibrary.logos = state.wmLibrary.logos.filter(w => !LEGACY_DEMO_WM_IDS.has(w.id));
+            if (!state.wmLibrary.banners.some(b => b.id === state.wmLibrary.activeBannerId)) {
+              state.wmLibrary.activeBannerId = state.wmLibrary.banners[0]?.id || '';
+            }
+            if (!state.wmLibrary.logos.some(l => l.id === state.wmLibrary.activeLogoId)) {
+              state.wmLibrary.activeLogoId = state.wmLibrary.logos[0]?.id || '';
+            }
+            localStorage.setItem('zumi_typer_wm_demos_removed_v13', '1');
+            saveWatermarkLibraryToStorage();
+          }
         } catch (_) {}
-
-        if (!loaded) {
-          state.wmLibrary.banners = [
-            makeDemoBannerAsset('Banner Morado', 'rgba(30, 22, 48, 0.90)', '#a882ff', 'wm_banner_purple'),
-            makeDemoBannerAsset('Banner Rosa', 'rgba(38, 22, 34, 0.90)', '#f3b6c2', 'wm_banner_pink')
-          ];
-          state.wmLibrary.logos = [
-            makeDemoLogoAsset('Logo Zumi Morado', '#a882ff', '#f3b6c2', 'wm_logo_purple'),
-            makeDemoLogoAsset('Logo Zumi Claro', '#f3b6c2', '#ffffff', 'wm_logo_light')
-          ];
-          state.wmLibrary.activeBannerId = 'wm_banner_purple';
-          state.wmLibrary.activeLogoId = 'wm_logo_purple';
-        }
       }
 
       function saveWatermarkLibraryToStorage() {
@@ -5634,7 +5402,7 @@
 
         if (nameOffsets.length === 0) {
           imported.push(cloneStyle({
-            ...DEFAULT_STYLES[5], id: uid('asl'), folderId, name: filename.replace(/\.asl$/i, ''), prefix: ''
+            ...BASE_TOOL_STYLE, id: uid('asl'), folderId, name: filename.replace(/\.asl$/i, ''), prefix: '', mode: 'floating'
           }));
         } else {
           nameOffsets.forEach((off, idx) => {
@@ -6408,11 +6176,7 @@
       }
 
       function isUntouchedDemoSession() {
-        if (!state.pages.length) return true;
-        const allDemo = state.pages.every(p => String(p.name || '').includes('_demo_cap14'));
-        if (!allDemo) return false;
-        const edited = state.pages.some(p => (p.history && p.history.length > 1));
-        return !edited;
+        return state.pages.length === 0 && state.scriptLines.length === 0;
       }
 
       async function ensurePageSavedBlobs(pg) {
@@ -6789,10 +6553,14 @@
         if ($('modeMultiBubble')) $('modeMultiBubble').classList.toggle('active', barMode === 'multibubble');
         if (typeof syncQuickMultiBubblePill === 'function') syncQuickMultiBubblePill();
 
-        // CONTEXTUAL BOTTOM BAR: ONLY visible when Text-in-Bubble tool (T) is active!
+        // CONTEXTUAL BOTTOM BAR: visible when Text tool (T) is active AND enabled in Ventana menu
         if ($('textToolModeBar')) {
-          $('textToolModeBar').classList.toggle('visible', state.activeTool === 'text');
+          $('textToolModeBar').classList.toggle('visible', state.activeTool === 'text' && state.showBottomBar !== false);
         }
+        if ($('lblBottomBarMenuState')) {
+          $('lblBottomBarMenuState').textContent = state.showBottomBar !== false ? '✓' : 'Oculta';
+        }
+        renderBottomQuickStylesBar();
 
         // Sync Left Tool Rail & Contextual Options Bar
         const toolMeta = {
@@ -7095,20 +6863,87 @@
         showToast(`${created.length} líneas pegadas al guion.`, 'success');
       }
 
+      function getSelectedStyleFolder() {
+        if (!state.styleFolders.length) return null;
+        return state.styleFolders.find(f => f.id === state.activeStyleFolderId)
+          || state.styleFolders.find(f => state.styles.some(st => st.folderId === f.id))
+          || state.styleFolders[0];
+      }
+
+      function renderBottomQuickStylesBar() {
+        const listEl = $('bottomBarStylesList');
+        const sepEl = $('bottomBarStylesSep');
+        if (!listEl || !sepEl) return;
+        const folder = getSelectedStyleFolder();
+        const folderStyles = folder ? state.styles.filter(st => st.folderId === folder.id) : [];
+        if (!folder || !folderStyles.length) {
+          sepEl.hidden = true;
+          listEl.innerHTML = '';
+          return;
+        }
+        sepEl.hidden = false;
+        listEl.innerHTML = '';
+        folderStyles.forEach((st) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'bottom-style-pill' + (state.activeStyleId === st.id ? ' active' : '');
+          btn.title = `${folder.name} / ${st.name}${st.prefix ? ' (' + st.prefix + ')' : ''} — Clic para aplicar`;
+          const prefixHtml = st.prefix ? `<span class="bottom-style-prefix">${escapeHtml(st.prefix)}</span>` : '';
+          btn.innerHTML = `${prefixHtml}<span>${escapeHtml(folder.name)} / ${escapeHtml(st.name)}</span>`;
+          btn.addEventListener('click', () => applyStylePreset(st));
+          listEl.appendChild(btn);
+        });
+      }
+
       function renderStylesUI() {
         const wrap = $('stylesGrid');
         wrap.innerHTML = '';
 
+        if ($('lblStylesDrawerTitle')) {
+          $('lblStylesDrawerTitle').textContent = `Estilos (${state.styles.length})`;
+        }
+
+        if (!state.styleFolders.length) {
+          wrap.innerHTML = `<div class="styles-empty-hint">Añade estilos para aplicar al texto pegado: <strong>+</strong> abajo, o importa una biblioteca (.json / .asl / .tpl).</div>`;
+          renderBottomQuickStylesBar();
+          return;
+        }
+
+        const activeFolder = getSelectedStyleFolder();
+        if (activeFolder && state.activeStyleFolderId !== activeFolder.id) {
+          state.activeStyleFolderId = activeFolder.id;
+        }
+
         state.styleFolders.forEach((folder) => {
-          const folderStyles = state.styles.filter(st => (st.folderId || 'folder_general') === folder.id);
+          const folderStyles = state.styles.filter(st => st.folderId === folder.id);
+          const isSelectedFolder = folder.id === state.activeStyleFolderId;
           const box = document.createElement('div');
-          box.className = 'style-folder' + (folder.collapsed ? ' collapsed' : '');
+          box.className = 'style-folder' + (folder.collapsed ? ' collapsed' : '') + (isSelectedFolder ? ' active-folder' : '');
 
           const hdr = document.createElement('div');
           hdr.className = 'style-folder-hdr';
-          hdr.innerHTML = `<span style="display:flex;align-items:center;gap:4px;"><i data-lucide="${folder.collapsed ? 'folder' : 'folder-open'}" width="12" height="12"></i> ${escapeHtml(folder.name)}</span><span>${folderStyles.length}</span>`;
-          hdr.addEventListener('click', () => {
-            folder.collapsed = !folder.collapsed;
+          hdr.title = 'Clic selecciona esta carpeta para la barra rápida inferior (clic otra vez pliega/despliega)';
+          hdr.innerHTML = `<span style="display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><i data-lucide="${folder.collapsed ? 'folder' : 'folder-open'}" width="12" height="12" style="flex-shrink:0;"></i> <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(folder.name)}</span></span><span class="style-folder-actions"><span>${folderStyles.length}</span><button type="button" class="style-folder-del" title="Eliminar carpeta"><i data-lucide="x" width="11" height="11"></i></button></span>`;
+          hdr.addEventListener('click', (e) => {
+            if (e.target.closest('.style-folder-del')) {
+              e.stopPropagation();
+              state.styles = state.styles.filter(st => st.folderId !== folder.id);
+              state.styleFolders = state.styleFolders.filter(f => f.id !== folder.id);
+              if (state.activeStyleFolderId === folder.id) {
+                state.activeStyleFolderId = state.styleFolders[0]?.id || '';
+              }
+              if (!state.styles.some(st => st.id === state.activeStyleId)) state.activeStyleId = '';
+              saveStylesToStorage();
+              renderStylesUI();
+              showToast(`Carpeta "${folder.name}" eliminada.`, 'info');
+              return;
+            }
+            if (state.activeStyleFolderId !== folder.id) {
+              state.activeStyleFolderId = folder.id;
+              folder.collapsed = false;
+            } else {
+              folder.collapsed = !folder.collapsed;
+            }
             saveStylesToStorage();
             renderStylesUI();
           });
@@ -7135,6 +6970,7 @@
           box.appendChild(body);
           wrap.appendChild(box);
         });
+        renderBottomQuickStylesBar();
         if (window.lucide) window.lucide.createIcons();
       }
 
@@ -7143,6 +6979,7 @@
         const keepUpper = state.lockedTopProps && state.lockedTopProps.uppercase !== undefined ? state.lockedTopProps.uppercase : undefined;
         state.lockedTopProps = keepUpper !== undefined ? { uppercase: keepUpper } : {};
         state.activeStyleId = st.id;
+        if (st.folderId) state.activeStyleFolderId = st.folderId;
         state.toolStyle = resolveStyleWithTopLocks(st);
         if (state.textMode !== 'multibubble') state.textMode = st.mode || state.textMode;
         const sel = getSelectedTextLayer();
@@ -7152,13 +6989,14 @@
           computeLayerLayout(sel, true);
           pushHistory(`Estilo "${st.name}"`);
         }
+        saveStylesToStorage();
         syncAllUI(); render();
       }
 
       function renderPagesUI() {
         const list = $('pagesListContainer');
         $('lblPageTotal').textContent = String(state.pages.length);
-        $('lblPageIndicator').textContent = `Pág ${state.activePageIndex + 1} / ${Math.max(1, state.pages.length)}`;
+        $('lblPageIndicator').textContent = state.pages.length ? `Pág ${state.activePageIndex + 1} / ${state.pages.length}` : '0 págs';
         const activePg = state.pages[state.activePageIndex];
         if ($('lblCenterDocName')) $('lblCenterDocName').textContent = activePg ? activePg.name : state.imageName;
 
@@ -7296,7 +7134,7 @@
 
       function renderLayersUI() {
         const container = $('layersContainer');
-        $('lblLayerCount').textContent = String(state.layers.length + 1);
+        $('lblLayerCount').textContent = String(state.layers.length + (state.bgCanvas ? 1 : 0));
         container.innerHTML = '';
 
         for (let i = state.layers.length - 1; i >= 0; i--) {
@@ -7336,10 +7174,12 @@
           container.appendChild(el);
         }
 
-        const bgEl = document.createElement('div');
-        bgEl.className = 'layer-item bg-layer';
-        bgEl.innerHTML = `<div class="layer-thumb" style="color:var(--pink);">IMG</div><div class="layer-info"><div class="layer-name">${escapeHtml(state.imageName)}</div><div class="layer-sub">Fondo · ${state.imgWidth}×${state.imgHeight}</div></div>`;
-        container.appendChild(bgEl);
+        if (state.bgCanvas) {
+          const bgEl = document.createElement('div');
+          bgEl.className = 'layer-item bg-layer';
+          bgEl.innerHTML = `<div class="layer-thumb" style="color:var(--pink);">IMG</div><div class="layer-info"><div class="layer-name">${escapeHtml(state.imageName)}</div><div class="layer-sub">Fondo · ${state.imgWidth}×${state.imgHeight}</div></div>`;
+          container.appendChild(bgEl);
+        }
         if (window.lucide) window.lucide.createIcons();
       }
 
@@ -8247,13 +8087,31 @@
       $('btnMenuToggleRaw').addEventListener('click', () => toggleRawOverlay());
       $('btnMenuToggleTypeR').addEventListener('click', () => $('btnCollapseLeft').click());
       $('btnMenuToggleRightDock').addEventListener('click', () => $('btnCollapseRight').click());
+      $('btnMenuToggleBottomBar').addEventListener('click', () => {
+        closeAllMenus();
+        state.showBottomBar = !state.showBottomBar;
+        try { localStorage.setItem('zumi_typer_show_bottom_bar_v1', String(state.showBottomBar)); } catch (_) {}
+        syncToolbarUI();
+      });
+      if ($('textToolModeBar')) {
+        $('textToolModeBar').addEventListener('wheel', (e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            e.preventDefault();
+            e.stopPropagation();
+            $('textToolModeBar').scrollLeft += e.deltaY;
+          }
+        }, { passive: false });
+      }
       $('btnMenuResetPanels').addEventListener('click', () => {
         ['sidebarLeft', 'sidebarRight'].forEach(id => {
           const p = $(id); p.classList.remove('collapsed', 'floating');
           p.style.left = ''; p.style.top = ''; p.style.height = ''; p.style.width = '';
         });
         $('resizerLeft').classList.remove('hidden'); $('resizerRight').classList.remove('hidden');
+        state.showBottomBar = true;
+        try { localStorage.setItem('zumi_typer_show_bottom_bar_v1', 'true'); } catch (_) {}
         setRightTab('layers', true);
+        syncToolbarUI();
         setTimeout(resizeCanvas, 30);
       });
       $('btnQuickExportLossy').addEventListener('click', () => { closeAllMenus(); openExportModal('single', 'images'); });
@@ -8427,9 +8285,6 @@
             item.sourceBlob = f;
             loaded.push(item);
           }
-          // Replace demo pages if only demo pages exist, else append
-          const isDemo = state.pages.every(p => p.name.includes('_demo_cap14'));
-          if (isDemo) state.pages = [];
           const startIdx = state.pages.length;
           loaded.forEach(item => {
             state.pages.push({
@@ -8439,12 +8294,7 @@
               layers: [], history: [], historyIndex: -1
             });
           });
-          if (isDemo && state.scriptLines.some(l => l.rawText && l.rawText.includes('Estilos .ASL'))) {
-            state.scriptLines = [];
-            state.activeLineIndex = 0;
-          } else {
-            relinkScriptLinesToLoadedPages();
-          }
+          relinkScriptLinesToLoadedPages();
           switchToPage(startIdx);
           scheduleSessionAutoSave(800);
           showToast(`${loaded.length} ${loaded.length === 1 ? 'página cargada' : 'páginas cargadas'} en el capítulo.`, 'success');
@@ -8704,8 +8554,14 @@
         $('inpNewStylePrefix').value = existingStyle ? prefs : '';
 
         const selF = $('selNewStyleFolder'); selF.innerHTML = '';
-        state.styleFolders.forEach(f => { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; selF.appendChild(o); });
-        selF.value = state.styleFolders.some(f => f.id === base.folderId) ? base.folderId : (state.styleFolders[0]?.id || 'folder_general');
+        if (state.styleFolders.length === 0) {
+          const o = document.createElement('option'); o.value = '__new_default__'; o.textContent = 'Mis estilos (nueva carpeta)'; selF.appendChild(o);
+          selF.value = '__new_default__';
+        } else {
+          state.styleFolders.forEach(f => { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; selF.appendChild(o); });
+          const fallbackFolder = state.activeStyleFolderId || state.styleFolders[0].id;
+          selF.value = state.styleFolders.some(f => f.id === base.folderId) ? base.folderId : fallbackFolder;
+        }
 
         const selFont = $('selEditStyleFont'); selFont.innerHTML = '';
         [...$('selFontFamily').options].forEach(o => { const opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.textContent; selFont.appendChild(opt); });
@@ -8754,7 +8610,11 @@
         const name = $('inpNewStyleName').value.trim(); if (!name) { showToast('Escribe un nombre.', 'warn'); return; }
         const prefixes = $('inpNewStylePrefix').value.split(',').map(s => s.trim()).filter(Boolean);
         const prefix = prefixes[0] || '';
-        const folderId = $('selNewStyleFolder').value || 'folder_general';
+        let folderId = $('selNewStyleFolder').value || '';
+        if (!folderId || folderId === '__new_default__' || !state.styleFolders.some(f => f.id === folderId)) {
+          folderId = ensureFolder('Mis estilos');
+        }
+        state.activeStyleFolderId = folderId;
         const existing = state.editingStyleId ? state.styles.find(s => s.id === state.editingStyleId) : null;
         const base = cloneStyle(existing || getEditableStyleTarget());
         const updated = cloneStyle({
@@ -8809,6 +8669,10 @@
           if (f.name.toLowerCase().endsWith('.asl')) {
             const imported = parseAslBinaryBestEffort(await f.arrayBuffer(), f.name);
             imported.forEach(st => state.styles.push(st));
+            if (state.styleFolders.length) {
+              const latestWithStyles = [...state.styleFolders].reverse().find(fl => state.styles.some(st => st.folderId === fl.id));
+              if (latestWithStyles) state.activeStyleFolderId = latestWithStyles.id;
+            }
             saveStylesToStorage(); renderStylesUI();
             showToast(`Se importaron ${imported.length} estilos .ASL de Photopea/Photoshop.`, 'success');
           } else {
@@ -8833,7 +8697,7 @@
                 const ld = ts.leading ? Number(ts.leading) / sz : 1.16;
                 const prefs = Array.isArray(rawSt.prefixes) ? rawSt.prefixes : (rawSt.prefix ? [rawSt.prefix] : []);
                 return cloneStyle({
-                  ...DEFAULT_STYLES[0],
+                  ...BASE_TOOL_STYLE,
                   id: uid('imp'), folderId,
                   name: rawSt.name || `Estilo ${fallbackIdx}`,
                   prefix: prefs[0] || '', prefixes: prefs,
@@ -8852,7 +8716,7 @@
               // Zumi Typer / Toonaris / generic JSON style
               const prefs = Array.isArray(rawSt.prefixes) ? rawSt.prefixes : (rawSt.prefix ? [rawSt.prefix] : (rawSt.sym ? [rawSt.sym] : []));
               return cloneStyle({
-                ...DEFAULT_STYLES[0], ...rawSt,
+                ...BASE_TOOL_STYLE, ...rawSt,
                 _zumiNorm: false,
                 id: uid('imp'),
                 folderId,
@@ -8894,6 +8758,10 @@
                 state.styles.push(mapImportedStyle(rawSt, fid, ++count));
               });
             }
+            if (state.styleFolders.length) {
+              const latestWithStyles = [...state.styleFolders].reverse().find(fl => state.styles.some(st => st.folderId === fl.id));
+              if (latestWithStyles) state.activeStyleFolderId = latestWithStyles.id;
+            }
             saveStylesToStorage(); renderStylesUI();
             showToast(`Se importaron ${count} estilos correctamente (alineación centrada normalizada).`, 'success');
           }
@@ -8929,7 +8797,7 @@
       $('btnNarrationBgToggle').addEventListener('click', () => updateStyleProp('boxBgEnabled', !getEditableStyleTarget().boxBgEnabled, false, 'Fondo caja'));
       $('inpBoxBgColor').addEventListener('input', (e) => updateStyleProp('boxBgColor', e.target.value, false));
       $('btnClearLayers').addEventListener('click', () => { if (!state.layers.length) return; state.layers = []; state.selectedLayerId = null; pushHistory('Limpiar capas'); syncAllUI(); render(); });
-      $('btnLoadDemo').addEventListener('click', () => { createDemoPage(); showToast('Capítulo demo restaurado (2 páginas + RAWs).', 'info'); });
+      // Demo pages removed by user preference — starts clean.
 
       $('btnUndo').addEventListener('click', () => restoreHistory(state.historyIndex - 1));
       $('btnRedo').addEventListener('click', () => restoreHistory(state.historyIndex + 1));
@@ -9186,7 +9054,7 @@
       $('btnMenuClosePage').addEventListener('click', () => { closeAllMenus(); if (state.pages.length) deletePageAt(state.activePageIndex); });
       $('btnMenuClearAllPages').addEventListener('click', () => { closeAllMenus(); clearAllPages(); });
       $('btnEmptyOpenPages').addEventListener('click', () => $('fileImageInput').click());
-      $('btnEmptyLoadDemo').addEventListener('click', () => $('btnLoadDemo').click());
+      $('btnEmptyOpenJson').addEventListener('click', () => $('btnOpenJsonModal').click());
 
       // ============================================================
       // CUSTOMIZABLE TYPER / CAPISHOT KEYBOARD SHORTCUTS SYSTEM
@@ -9748,8 +9616,8 @@
       if (window.lucide) window.lucide.createIcons();
       const startApp = () => {
         resizeCanvas();
-        createDemoPage();
-        fitWidthToStage();
+        clearActiveCanvasState();
+        renderBottomQuickStylesBar();
         checkSavedSessionOnStartup();
       };
       if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise(res => setTimeout(res, 700))]).then(startApp);
