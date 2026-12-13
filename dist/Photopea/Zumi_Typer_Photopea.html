@@ -285,7 +285,7 @@
       background: var(--bg-chrome);
       border-right: 1px solid var(--border);
       display: flex; flex-direction: column; align-items: center;
-      padding: 6px 0 8px; gap: 3px;
+      padding: 6px 0 6px; gap: 3px;
       z-index: 45;
     }
     .tool-rail-btn {
@@ -1328,14 +1328,25 @@
       transition: width 0.15s ease;
     }
 
-    .mobile-drawer-btns { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; margin-right: 2px; }
+    .rail-panel-toggle {
+      width: 26px; height: 26px; border-radius: 5px;
+      border: 1px solid var(--border); background: #1d1d24;
+      color: var(--text-muted); display: flex; align-items: center; justify-content: center;
+      cursor: pointer; position: relative; flex-shrink: 0;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    @media (hover: hover) {
+      .rail-panel-toggle:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-main); }
+    }
+    .rail-panel-toggle.active {
+      background: #2c2640; border-color: var(--accent-border); color: #e5dcff;
+    }
 
     @media (max-width: 960px) {
       .menubar { height: 34px; padding: 0 7px; gap: 6px; }
       .menubar-center { display: none; }
       #badgeZumiOcrLink { display: none !important; }
       #btnBackToZumiOcr { flex-shrink: 0; }
-      .mobile-drawer-btns { display: inline-flex; }
       .menubar-left {
         flex: 1; min-width: 0; gap: 3px;
         overflow-x: auto; overflow-y: hidden;
@@ -1483,11 +1494,12 @@
         --mob-bottom-h: clamp(185px, 38%, 300px);
       }
       .tool-rail { padding: 5px 0 6px; gap: 2px; }
-      .tool-rail-btn { width: 28px; height: 28px; }
+      .tool-rail-btn { width: 26px; height: 26px; }
       .swatch-stack { width: 24px; height: 24px; }
       .swatch-box { width: 15px; height: 15px; }
-      .right-icon-rail { padding: 5px 0; gap: 2px; }
-      .right-rail-btn { width: 24px; height: 24px; }
+      .right-icon-rail { padding: 5px 0 6px; gap: 2px; }
+      .right-rail-btn { width: 26px; height: 26px; }
+      .rail-panel-toggle { width: 26px; height: 26px; }
       /* On narrow phones when BOTH panels are open, stack Propiedades & Capas vertically inside bottom dock so controls stay readable */
       .workspace.mob-left-open.mob-right-open > .sidebar-right:not(.floating) {
         flex-direction: column;
@@ -1569,11 +1581,6 @@
         <div class="brand-mark" title="Zumi Typer">Z</div>
         <button class="top-mini-btn subtle-accent" id="btnBackToZumiOcr" hidden title="Volver a la interfaz de Zumi OCR">← Zumi OCR</button>
         <span class="bridge-live-pill" id="badgeZumiOcrLink" hidden title="Conectado en vivo con Zumi OCR"><span class="bridge-dot"></span>Zumi OCR</span>
-
-        <div class="mobile-drawer-btns">
-          <button class="top-mini-btn" id="btnToggleLeft" title="Mostrar / ocultar panel izquierdo (TypeR)"><i data-lucide="panel-left" width="13" height="13"></i></button>
-          <button class="top-mini-btn" id="btnToggleRight" title="Mostrar / ocultar panel derecho (Propiedades y Capas)"><i data-lucide="panel-right" width="13" height="13"></i></button>
-        </div>
 
         <!-- Archivo -->
         <div class="menu-item" data-menu="archivo">
@@ -2046,6 +2053,10 @@
         <button class="tool-rail-btn" id="btnRawQuickToggle" data-tip="Comparar con RAW original (R)">
           <i data-lucide="eye" width="14" height="14"></i>
         </button>
+        <div class="rail-sep"></div>
+        <button class="tool-rail-btn rail-panel-toggle" id="btnToggleLeft" type="button" data-tip="Mostrar / ocultar panel TypeR" aria-label="Panel izquierdo (TypeR)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
       </nav>
 
       <!-- ZONE B: LEFT DOCK PANEL — TYPER (Capishot faithful layout) -->
@@ -2058,9 +2069,6 @@
           <div class="panel-win-controls">
             <button class="win-ctrl-btn" id="btnFloatLeft" title="Desacoplar / acoplar panel TypeR">
               <i data-lucide="picture-in-picture-2" width="12" height="12"></i>
-            </button>
-            <button class="win-ctrl-btn" id="btnCollapseLeft" title="Ocultar panel TypeR">
-              <i data-lucide="panel-left-close" width="12" height="12"></i>
             </button>
           </div>
         </div>
@@ -2512,8 +2520,9 @@
         </button>
 
         <div class="rail-spacer"></div>
-        <button class="right-rail-btn" id="btnCollapseRight" data-tip="Ocultar / mostrar panel derecho">
-          <i data-lucide="panel-right-close" width="14" height="14"></i>
+        <div class="rail-sep"></div>
+        <button class="right-rail-btn rail-panel-toggle" id="btnToggleRight" type="button" data-tip="Mostrar / ocultar panel derecho" aria-label="Panel derecho (Propiedades y Capas)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
         </button>
       </aside>
     </div>
@@ -6673,20 +6682,11 @@
       // ============================================================
       // FLOATING, COLLAPSIBLE & RESIZABLE PANEL SYSTEM
       // ============================================================
-      function setupDockablePanel(panelId, headerId, floatBtnId, collapseBtnId, resizerId, side) {
+      function setupDockablePanel(panelId, headerId, floatBtnId, resizerId, side) {
         const panel = $(panelId);
         const header = $(headerId);
         const btnFloat = $(floatBtnId);
-        const btnCollapse = $(collapseBtnId);
         const resizer = $(resizerId);
-
-        // Collapse / Expand (unified across desktop, landscape tablet, and mobile portrait)
-        btnCollapse.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (typeof togglePanelVisibility === 'function') {
-            togglePanelVisibility(side);
-          }
-        });
 
         // Float / Dock toggle
         btnFloat.addEventListener('click', (e) => {
@@ -7892,7 +7892,7 @@
         if (typeof typerConfig !== 'undefined' && !typerConfig.doubleClickEdit) return;
         const hit = hitTestLayer(...Object.values(screenToImage(e.clientX, e.clientY)));
         if (hit && !isWatermarkLayer(hit)) { state.selectedLayerId = hit.id; syncAllUI(); render(); openInlineEditor(hit); }
-        else if (hit && isWatermarkLayer(hit)) { setRightTab('studio'); if ($('sidebarRight').classList.contains('collapsed')) $('btnCollapseRight').click(); }
+        else if (hit && isWatermarkLayer(hit)) { setRightTab('studio', true); }
       });
 
       // Wheel: Vertical/Horizontal Scroll by default; Ctrl/Cmd + Wheel (or pinch) for Zoom!
@@ -8192,8 +8192,8 @@
       }
 
       // Wire Dockable / Floating / Collapsible Panels
-      setupDockablePanel('sidebarLeft', 'headerLeft', 'btnFloatLeft', 'btnCollapseLeft', 'resizerLeft', 'left');
-      setupDockablePanel('sidebarRight', 'headerRight', 'btnFloatRight', 'btnCollapseRight', 'resizerRight', 'right');
+      setupDockablePanel('sidebarLeft', 'headerLeft', 'btnFloatLeft', 'resizerLeft', 'left');
+      setupDockablePanel('sidebarRight', 'headerRight', 'btnFloatRight', 'resizerRight', 'right');
 
       // FX Swatches & Popover
       const swatchesWrap = $('fxGradSwatches');
@@ -8616,8 +8616,8 @@
       $('btnMenuToggleOcr').addEventListener('click', () => $('btnShowOcrBoxes').click());
       $('btnMenuToggleContours').addEventListener('click', () => $('btnShowContours').click());
       $('btnMenuToggleRaw').addEventListener('click', () => toggleRawOverlay());
-      $('btnMenuToggleTypeR').addEventListener('click', () => $('btnCollapseLeft').click());
-      $('btnMenuToggleRightDock').addEventListener('click', () => $('btnCollapseRight').click());
+      $('btnMenuToggleTypeR').addEventListener('click', () => togglePanelVisibility('left'));
+      $('btnMenuToggleRightDock').addEventListener('click', () => togglePanelVisibility('right'));
       $('btnMenuToggleBottomBar').addEventListener('click', () => {
         closeAllMenus();
         state.showBottomBar = !state.showBottomBar;
@@ -9529,20 +9529,6 @@
 
       $('btnExportPsd').addEventListener('click', exportPsd);
       $('btnSaveProject').addEventListener('click', saveProjectJson);
-      function setCollapseBtnSvg(btn, side, isOpen) {
-        if (!btn) return;
-        const sz = side === 'left' ? 12 : 14;
-        // Crisp inline SVGs (never vanish offline or when Lucide isn't re-invoked)
-        if (side === 'left') {
-          btn.innerHTML = isOpen
-            ? `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`
-            : `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>`;
-        } else {
-          btn.innerHTML = isOpen
-            ? `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m8 9 3 3-3 3"/></svg>`
-            : `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m10 15-3-3 3-3"/></svg>`;
-        }
-      }
       function syncPanelToggleButtons() {
         const ws = $('mainWorkspace');
         const isMobile = window.innerWidth <= 960;
@@ -9553,14 +9539,9 @@
           ? !!(ws && ws.classList.contains('mob-right-open'))
           : !$('sidebarRight').classList.contains('collapsed');
         $('btnToggleLeft').classList.toggle('active', leftOpen);
+        $('btnToggleLeft').setAttribute('data-tip', leftOpen ? 'Ocultar panel TypeR' : 'Mostrar panel TypeR');
         $('btnToggleRight').classList.toggle('active', rightOpen);
-        setCollapseBtnSvg($('btnCollapseLeft'), 'left', leftOpen);
-        setCollapseBtnSvg($('btnCollapseRight'), 'right', rightOpen);
-        if ($('btnCollapseRight')) {
-          $('btnCollapseRight').classList.toggle('active', !rightOpen);
-          $('btnCollapseRight').setAttribute('data-tip', rightOpen ? 'Ocultar panel derecho' : 'Mostrar panel derecho');
-          $('btnCollapseRight').title = rightOpen ? 'Ocultar panel derecho' : 'Mostrar panel derecho';
-        }
+        $('btnToggleRight').setAttribute('data-tip', rightOpen ? 'Ocultar panel derecho' : 'Mostrar panel derecho');
       }
       function syncMobileSplitPanels(triggerResize = true) {
         const ws = $('mainWorkspace');
