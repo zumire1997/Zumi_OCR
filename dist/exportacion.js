@@ -35,7 +35,7 @@ window.ZumiExports = function(c) {
   $('textExportSummary').textContent=bundle.count+' globos · '+bundle.pages+' páginas · '+bundle.text.length+' caracteres.'+(bundle.prefixed?' '+bundle.prefixed+' con prefijo TyperTool.':'')+(bundle.omitted?' '+bundle.omitted+' cajas sin '+(content==='translation'?'traducción':'original')+' se omiten.':'');
   $('downloadTextExport').textContent=format==='coordinates'?'Descargar JSON':'Descargar TXT';
   $('copyTextExport').disabled=!bundle.count;$('downloadTextExport').disabled=!bundle.count;
-  $('textExportMessage').textContent=format==='capishot_typer'?'Formato listo para el panel TypeR de Capishot (Page N, ## archivo y PREFIJO: texto).':format==='plain'?('Un globo por bloque, separado por una línea en blanco. '+($('textExportPrefixes').checked?'Se añade el código elegido y un espacio; las cajas sin prefijo salen solo con su texto.':'Texto sin prefijos de TyperTool.')):'Las coordenadas están en píxeles del raw. Se conservan IDs, orden, prefijos, originales y traducciones; text contiene el texto elegido para exportar.';
+  $('textExportMessage').textContent=format==='capishot_typer'?'Formato listo para el panel Typer de Capishot (Page N, ## archivo y PREFIJO: texto).':format==='plain'?('Un globo por bloque, separado por una línea en blanco. '+($('textExportPrefixes').checked?'Se añade el código elegido y un espacio; las cajas sin prefijo salen solo con su texto.':'Texto sin prefijos de TyperTool.')):'Las coordenadas están en píxeles del raw. Se conservan IDs, orden, prefijos, originales y traducciones; text contiene el texto elegido para exportar.';
   const qaEl=$('textExportQA');
   if(qaEl){
    const targets=$('textExportScope').value==='page'?(page()?[page()]:[]):state.pages;

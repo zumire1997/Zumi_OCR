@@ -108,7 +108,7 @@
   }
   if(Array.isArray(raw?.exportedStyles)){
    const items=extractStyleItems(raw.exportedStyles);
-   if(!items.length)throw new Error('El archivo TypeR no contiene estilos con prefijos.');
+   if(!items.length)throw new Error('El archivo Typer no contiene estilos con prefijos.');
    return [folder({name:text(raw.name,80)||fallbackName,items},fallbackName)];
   }
   const rows=Array.isArray(raw)?raw:raw?.styles;
@@ -128,7 +128,7 @@
    if(!out.length)throw new Error('No se encontraron prefijos válidos en los estilos del archivo.');
    return out;
   }
-  throw new Error('Usa un JSON de carpetas de prefijos Zumi, Zumi Typer, TypeR o Toonaris.');
+  throw new Error('Usa un JSON de carpetas de prefijos Zumi, Zumi Typer, Typer o Toonaris.');
  }
  function mergeFolders(currentFolders,incomingFolders,replace=false){
   if(replace)return library({folders:incomingFolders});

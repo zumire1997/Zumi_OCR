@@ -280,7 +280,7 @@
     .seg-group .btn.active { background: #2e2942; color: #e2d8ff; }
 
     /* ============================================================
-       3. MAIN STUDIO WORKSPACE (4 ZONES: ToolRail | TypeR | Stage | RightDock + RightRail)
+       3. MAIN STUDIO WORKSPACE (4 ZONES: ToolRail | Typer | Stage | RightDock + RightRail)
        ============================================================ */
     .workspace {
       flex: 1; display: flex; min-height: 0; position: relative; overflow: hidden;
@@ -403,7 +403,7 @@
     }
 
     /* ============================================================
-       ZONE B: LEFT TYPER PANEL (Faithful Capishot TypeR layout)
+       ZONE B: LEFT TYPER PANEL (Faithful Capishot Typer layout)
        ============================================================ */
     .typer-top-block {
       padding: 8px 9px; border-bottom: 1px solid var(--border);
@@ -428,7 +428,7 @@
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     }
 
-    /* Collapsible disclosures inside TypeR (TextShapeR & Estilos) */
+    /* Collapsible disclosures inside Typer (TextShapeR & Estilos) */
     .disclosure-bar {
       width: 100%; height: 24px; padding: 0 9px;
       border: none; border-bottom: 1px solid var(--border-subtle);
@@ -479,7 +479,7 @@
     }
     .tab-pill.active { background: #2c2c36; color: var(--text-main); }
 
-    /* Unified Capishot/TypeR Continuous Script Editor (supports native Ctrl+A!) */
+    /* Unified Capishot/Typer Continuous Script Editor (supports native Ctrl+A!) */
     .script-editor-shell {
       flex: 1; min-height: 110px; position: relative;
       display: flex; overflow: hidden; background: #17171b;
@@ -584,7 +584,7 @@
       background: #141418; color: var(--text-main); font-size: 11.5px;
     }
 
-    /* Styles drawer inside TypeR bottom */
+    /* Styles drawer inside Typer bottom */
     .styles-drawer-wrap {
       border-top: 1px solid var(--border); flex-shrink: 0;
       display: flex; flex-direction: column;
@@ -1525,9 +1525,9 @@
       .panel-resizer { display: none !important; }
 
       /* Non-overlapping split layout (Zumi OCR mobile mirror):
-         - Only Left (TypeR) open  -> Left side beside canvas
+         - Only Left (Typer) open  -> Left side beside canvas
          - Only Right open         -> Right side beside canvas
-         - BOTH open               -> TypeR stays full-height on LEFT, Right panel docks BELOW canvas! */
+         - BOTH open               -> Typer stays full-height on LEFT, Right panel docks BELOW canvas! */
       .workspace {
         display: grid;
         --mob-rail-l: 38px;
@@ -1565,7 +1565,7 @@
         z-index: 20;
       }
 
-      /* State B: Only Left (TypeR) open -> docked on LEFT beside canvas */
+      /* State B: Only Left (Typer) open -> docked on LEFT beside canvas */
       .workspace.mob-left-open:not(.mob-right-open) {
         grid-template-columns: var(--mob-rail-l) var(--mob-side-w) minmax(0, 1fr) var(--mob-rail-r);
         grid-template-rows: minmax(0, 1fr);
@@ -1599,7 +1599,7 @@
         grid-column: 4; grid-row: 1 / -1;
       }
 
-      /* State D: BOTH open -> TypeR full-height LEFT, Right panel docks BELOW canvas! */
+      /* State D: BOTH open -> Typer full-height LEFT, Right panel docks BELOW canvas! */
       .workspace.mob-left-open.mob-right-open {
         grid-template-columns: var(--mob-rail-l) var(--mob-side-w) minmax(0, 1fr) var(--mob-rail-r);
         grid-template-rows: minmax(0, 1fr) var(--mob-bottom-h);
@@ -1843,7 +1843,7 @@
             </button>
             <div class="menu-sep"></div>
             <button class="menu-action" id="btnMenuTyperSettings" type="button">
-              <span class="menu-action-left"><i data-lucide="keyboard" width="13" height="13"></i> Ajustes de TypeR y atajos…</span>
+              <span class="menu-action-left"><i data-lucide="keyboard" width="13" height="13"></i> Ajustes de Typer y atajos…</span>
               <span class="menu-shortcut"></span>
             </button>
           </div>
@@ -2213,7 +2213,7 @@
           <i data-lucide="eye" width="14" height="14"></i>
         </button>
         <div class="rail-sep"></div>
-        <button class="tool-rail-btn rail-panel-toggle" id="btnToggleLeft" type="button" data-tip="Mostrar / ocultar panel TypeR" aria-label="Panel izquierdo (TypeR)">
+        <button class="tool-rail-btn rail-panel-toggle" id="btnToggleLeft" type="button" data-tip="Mostrar / ocultar panel Typer" aria-label="Panel izquierdo (Typer)">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
         </button>
       </nav>
@@ -2222,18 +2222,18 @@
       <aside class="dock-panel sidebar-left" id="sidebarLeft">
         <div class="panel-header" id="headerLeft">
           <span class="panel-header-title">
-            <span>TypeR</span>
+            <span>Typer</span>
           </span>
           <span id="lblLineCount" style="font-size:10px;color:var(--text-dim);margin-left:auto;margin-right:4px;font-variant-numeric:tabular-nums;">0 líneas</span>
           <div class="panel-win-controls">
-            <button class="win-ctrl-btn" id="btnFloatLeft" title="Desacoplar / acoplar panel TypeR">
+            <button class="win-ctrl-btn" id="btnFloatLeft" title="Desacoplar / acoplar panel Typer">
               <i data-lucide="picture-in-picture-2" width="12" height="12"></i>
             </button>
           </div>
         </div>
 
         <div class="panel-content-wrap">
-          <!-- Primary TypeR Controls -->
+          <!-- Primary Typer Controls -->
           <div class="typer-top-block">
             <div class="typer-actions-row">
               <button class="btn-paste-capishot active" id="btnPasteMode" title="Pega la línea activa al hacer clic en un globo">
@@ -2280,7 +2280,7 @@
             </div>
           </div>
 
-          <!-- Unified Continuous TypeR Script Editor (Ctrl+A selects ALL lines!) -->
+          <!-- Unified Continuous Typer Script Editor (Ctrl+A selects ALL lines!) -->
           <div class="script-list-wrap">
             <div class="script-toolbar">
               <span style="font-size:10.5px;color:var(--text-muted);font-weight:500;" title="Ctrl+A selecciona todo el guion">Guion editable</span>
@@ -2339,7 +2339,7 @@
               </div>
               <div class="typer-footer-icons" style="gap:4px;">
                 <button class="typer-mb-pill" id="btnQuickMultiBubble" type="button" title="Alternar modo Multiglobo (Ctrl+Alt+M)">MB NO</button>
-                <button class="btn btn-ghost btn-xs btn-icon" id="btnOpenTyperSettings" type="button" title="Ajustes de TypeR y atajos de teclado">
+                <button class="btn btn-ghost btn-xs btn-icon" id="btnOpenTyperSettings" type="button" title="Ajustes de Typer y atajos de teclado">
                   <i data-lucide="settings" width="13" height="13"></i>
                 </button>
               </div>
@@ -2348,7 +2348,7 @@
         </div>
       </aside>
 
-      <div class="panel-resizer" id="resizerLeft" title="Arrastra para ajustar ancho de TypeR"></div>
+      <div class="panel-resizer" id="resizerLeft" title="Arrastra para ajustar ancho de Typer"></div>
 
       <!-- ZONE C: CENTER DOCUMENT TABS + CLEAN CANVAS STAGE -->
       <div class="center-column">
@@ -3026,7 +3026,7 @@
   <div class="modal-backdrop" id="typerSettingsModal">
     <div class="modal-card" style="max-width:560px;">
       <div class="modal-header">
-        <span>Ajustes de TypeR</span>
+        <span>Ajustes de Typer</span>
         <button class="btn btn-ghost btn-icon" id="btnCloseTyperSettings"><i data-lucide="x" width="16" height="16"></i></button>
       </div>
       <div class="settings-tabs">
@@ -3035,13 +3035,13 @@
       </div>
       <div class="modal-body" id="paneSettingsShortcuts" style="max-height:66vh;overflow-y:auto;">
         <p style="margin:0 0 8px;font-size:11px;color:var(--text-muted);line-height:1.45;">
-          Atajos compatibles con TypeR y Capishot (<code>Win+Ctrl/Shift/Alt</code> pasan a <code>Ctrl+Alt</code> en navegador). Haz clic en cualquier botón para cambiar el atajo; pulsa <code>Esc</code> para cancelar o <code>Retroceso</code> para quitarlo.
+          Atajos compatibles con Typer y Capishot (<code>Win+Ctrl/Shift/Alt</code> pasan a <code>Ctrl+Alt</code> en navegador). Haz clic en cualquier botón para cambiar el atajo; pulsa <code>Esc</code> para cancelar o <code>Retroceso</code> para quitarlo.
         </p>
         <table class="shortcut-table">
           <thead>
             <tr>
               <th>Acción</th>
-              <th style="width:98px;">TypeR</th>
+              <th style="width:98px;">Typer</th>
               <th style="width:146px;text-align:center;">Atajo activo</th>
             </tr>
           </thead>
@@ -3095,7 +3095,7 @@
         </button>
         <button class="btn" id="btnExportStylesJson" style="height:36px;justify-content:flex-start;padding:0 12px;">
           <i data-lucide="file-json" width="15" height="15"></i>
-          <span>Exportar <strong>.JSON</strong> (Biblioteca completa TypeR: fuentes, carpetas, prefijos y fx)</span>
+          <span>Exportar <strong>.JSON</strong> (Biblioteca completa Typer: fuentes, carpetas, prefijos y fx)</span>
         </button>
         <p style="font-size:11px;color:var(--text-dim);line-height:1.4;">
           Nota: los archivos <code>.asl</code> guardan efectos de capa (trazo, degradado, sombra y resplandor) para Photopea/Photoshop; el <code>.json</code> conserva además fuentes, tamaños, carpetas, deformación Warp y prefijos de Zumi Typer.
@@ -4012,7 +4012,7 @@
         state.selectedLayerId = state.layers[0] ? state.layers[0].id : null;
         if ($('emptyCanvasOverlay')) $('emptyCanvasOverlay').classList.remove('visible');
 
-        // Jump TypeR active line to the first line belonging to this page
+        // Jump Typer active line to the first line belonging to this page
         const firstLineForPage = state.scriptLines.findIndex(l => l.type === 'line' && l.pageIndex === index);
         if (firstLineForPage >= 0) state.activeLineIndex = firstLineForPage;
 
@@ -7121,7 +7121,7 @@
             panel.style.top = '68px';
             panel.style.left = side === 'left' ? '48px' : `${Math.max(48, window.innerWidth - 320)}px`;
             panel.style.height = `${Math.min(560, window.innerHeight - 135)}px`;
-            showToast(`Panel ${side === 'left' ? 'TypeR' : 'Inspector'} flotante: arrástralo desde su título o redimensiónalo en la esquina.`, 'info');
+            showToast(`Panel ${side === 'left' ? 'Typer' : 'Inspector'} flotante: arrástralo desde su título o redimensiónalo en la esquina.`, 'info');
           } else {
             panel.style.left = ''; panel.style.top = ''; panel.style.height = '';
           }
@@ -9223,7 +9223,7 @@
         state.selectedLayerId = null; pushHistory('Eliminar capa'); syncAllUI(); render();
       }
 
-      // TypeR Collapsible Disclosures (TextShapeR & Estilos)
+      // Typer Collapsible Disclosures (TextShapeR & Estilos)
       $('btnToggleShaper').addEventListener('click', () => {
         const open = $('btnToggleShaper').classList.toggle('open');
         $('shaperBody').classList.toggle('open', open);
@@ -9285,7 +9285,7 @@
         showToast('Perspectiva 4 pts recalculada sobre la superficie.', 'success');
       });
 
-      // TypeR navigation, Page Breaks & Raw Script parsing
+      // Typer navigation, Page Breaks & Raw Script parsing
       $('btnPasteMode').addEventListener('click', () => { state.pasteMode = !state.pasteMode; if (state.pasteMode) state.activeTool = 'text'; updateCanvasCursorForTool(); syncToolbarUI(); });
       $('btnRealignSelected').addEventListener('click', () => {
         const sel = getSelectedTextLayer();
@@ -9933,7 +9933,7 @@
               return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
             };
             const mapImportedStyle = (rawSt, folderId, fallbackIdx) => {
-              // TypeR native exportedStyles entry
+              // Typer native exportedStyles entry
               if (rawSt && rawSt.textProps && rawSt.textProps.layerText) {
                 const lt = rawSt.textProps.layerText;
                 const ts = (lt.textStyleRange && lt.textStyleRange[0] && lt.textStyleRange[0].textStyle) || {};
@@ -9986,7 +9986,7 @@
                   state.styles.push(mapImportedStyle(rawSt, fid, ++count));
                 });
               });
-            // Case B: TypeR exportedStyles
+            // Case B: Typer exportedStyles
             } else if (Array.isArray(parsed.exportedStyles)) {
               const fid = ensureFolder(parsed.name || defaultFolderName);
               parsed.exportedStyles.forEach(rawSt => {
@@ -10338,7 +10338,7 @@
           ? !!(ws && ws.classList.contains('mob-right-open'))
           : !$('sidebarRight').classList.contains('collapsed');
         $('btnToggleLeft').classList.toggle('active', leftOpen);
-        $('btnToggleLeft').setAttribute('data-tip', leftOpen ? 'Ocultar panel TypeR' : 'Mostrar panel TypeR');
+        $('btnToggleLeft').setAttribute('data-tip', leftOpen ? 'Ocultar panel Typer' : 'Mostrar panel Typer');
         $('btnToggleRight').classList.toggle('active', rightOpen);
         $('btnToggleRight').setAttribute('data-tip', rightOpen ? 'Ocultar panel derecho' : 'Mostrar panel derecho');
       }
@@ -10545,17 +10545,17 @@
       // CUSTOMIZABLE TYPER / CAPISHOT KEYBOARD SHORTCUTS SYSTEM
       // ============================================================
       const TYPER_SHORTCUT_DEFS = [
-        { id: 'paste', label: 'Pegar (TypeR)', ref: 'Win+Ctrl', def: 'Ctrl+Alt+B' },
-        { id: 'apply', label: 'Aplicar estilo y texto (TypeR)', ref: 'Win+Shift', def: 'Ctrl+Alt+J' },
-        { id: 'align', label: 'Alinear / Re-centrar (TypeR)', ref: 'Win+Alt', def: 'Ctrl+Alt+X' },
+        { id: 'paste', label: 'Pegar (Typer)', ref: 'Win+Ctrl', def: 'Ctrl+Alt+B' },
+        { id: 'apply', label: 'Aplicar estilo y texto (Typer)', ref: 'Win+Shift', def: 'Ctrl+Alt+J' },
+        { id: 'align', label: 'Alinear / Re-centrar (Typer)', ref: 'Win+Alt', def: 'Ctrl+Alt+X' },
         { id: 'pasteIntoLayer', label: 'Pegar texto en la capa actual', ref: 'Win+Shift+V', def: 'Ctrl+Alt+Shift+J' },
         { id: 'nextLine', label: 'Línea siguiente', ref: 'Ctrl+Enter', def: 'Ctrl+Alt+Enter' },
         { id: 'prevLine', label: 'Línea anterior', ref: 'Ctrl+Tab', def: 'Ctrl+Alt+Shift+Enter' },
         { id: 'nextPage', label: 'Página siguiente', ref: 'Shift+X', def: 'Shift+X' },
         { id: 'prevPage', label: 'Página anterior', ref: 'Shift+Z', def: 'Shift+Z' },
-        { id: 'fontInc', label: 'Aumentar tamaño de texto (TypeR)', ref: 'Ctrl+Shift++', def: 'Ctrl+Alt+.' },
-        { id: 'fontDec', label: 'Reducir tamaño de texto (TypeR)', ref: 'Ctrl+Shift+-', def: 'Ctrl+Alt+,' },
-        { id: 'toggleMultiBubble', label: 'Modo multiglobo (TypeR)', ref: 'Ctrl+Alt+M', def: 'Ctrl+Alt+M' },
+        { id: 'fontInc', label: 'Aumentar tamaño de texto (Typer)', ref: 'Ctrl+Shift++', def: 'Ctrl+Alt+.' },
+        { id: 'fontDec', label: 'Reducir tamaño de texto (Typer)', ref: 'Ctrl+Shift+-', def: 'Ctrl+Alt+,' },
+        { id: 'toggleMultiBubble', label: 'Modo multiglobo (Typer)', ref: 'Ctrl+Alt+M', def: 'Ctrl+Alt+M' },
         { id: 'toggleRaw', label: 'Mostrar u ocultar RAW / limpieza', ref: 'Ctrl+H', def: 'Ctrl+Alt+Shift+H' }
       ];
 
@@ -10631,7 +10631,7 @@
           if (st) sel.style = resolveStyleWithTopLocks(st);
           else sel.style = JSON.parse(JSON.stringify(state.toolStyle));
           computeLayerLayout(sel, false);
-          pushHistory('Aplicar estilo (TypeR)');
+          pushHistory('Aplicar estilo (Typer)');
           syncAllUI(); render();
           showToast('Estilo aplicado a la capa.', 'success');
         } else if (actionId === 'align') {
@@ -10745,11 +10745,11 @@
         typerConfig = draftTyperConfig;
         try { localStorage.setItem(TYPER_SETTINGS_STORAGE_KEY, JSON.stringify(typerConfig)); } catch (_) {}
         closeTyperSettingsModal();
-        showToast('Ajustes y atajos de TypeR guardados.', 'success');
+        showToast('Ajustes y atajos de Typer guardados.', 'success');
       });
 
       window.addEventListener('keydown', (e) => {
-        // Shortcut capture mode inside Ajustes de TypeR modal
+        // Shortcut capture mode inside Ajustes de Typer modal
         if ($('typerSettingsModal').classList.contains('open') && recordingShortcutId) {
           e.preventDefault(); e.stopPropagation();
           if (e.key === 'Escape') { recordingShortcutId = null; renderShortcutsTable(); return; }
@@ -10769,7 +10769,7 @@
         const tag = (activeEl && activeEl.tagName || '').toLowerCase();
         const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (activeEl && activeEl.isContentEditable);
 
-        // Customizable TypeR shortcuts (Ctrl+Alt combos work even while typing in the script!)
+        // Customizable Typer shortcuts (Ctrl+Alt combos work even while typing in the script!)
         const pressedCombo = normalizeKeyEventToCombo(e);
         if (pressedCombo) {
           const isSafeGlobal = (e.ctrlKey || e.metaKey) && e.altKey;
