@@ -813,15 +813,7 @@
     }
     .stage-thumb-h:hover, .stage-thumb-h.dragging { background: rgba(167, 139, 250, 0.72); }
 
-    /* RAW overlay floating control — ONLY visible when RAW is toggled ON */
-    .raw-overlay-pill {
-      position: absolute; top: 10px; right: 18px; z-index: 24;
-      background: rgba(24, 24, 30, 0.94); border: 1px solid var(--border-strong);
-      border-radius: 6px; padding: 4px 9px;
-      display: none; align-items: center; gap: 7px;
-      font-size: 11px; color: var(--text-main); box-shadow: var(--shadow-pop);
-    }
-    .raw-overlay-pill.visible { display: flex; }
+
 
     /* CONTEXTUAL BOTTOM BAR (Modes + Selected Folder Quick Styles — Capishot style!) */
     .floating-mode-bar {
@@ -1218,6 +1210,169 @@
       width: 100%; height: 180px; padding: 8px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
     }
+
+    /* v23: Live Style Preview & Visual Font Picker */
+    .style-preview-wrap {
+      position: relative;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      min-height: 74px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f1f2f7 100%);
+      transition: background 0.15s ease;
+    }
+    .style-preview-wrap.dark-bg {
+      background: radial-gradient(circle at 50% 40%, #242430 0%, #14141b 100%);
+    }
+    .style-preview-text {
+      width: 100%;
+      line-height: 1.16;
+      word-break: break-word;
+      user-select: text;
+      outline: none;
+    }
+    .style-preview-meta {
+      position: absolute;
+      top: 5px;
+      left: 7px;
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(20, 20, 28, 0.72);
+      color: #d9d9e6;
+      pointer-events: none;
+    }
+    .style-preview-bg-btn {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      height: 20px;
+      padding: 0 6px;
+      font-size: 9.5px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(20, 20, 28, 0.72);
+      color: #e2e2ee;
+      cursor: pointer;
+    }
+    .style-preview-bg-btn:hover { background: rgba(124, 92, 255, 0.85); color: #fff; }
+    .font-picker-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #17171d;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .font-picker-toolbar {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .font-picker-toolbar input[type="text"] {
+      flex: 1;
+      min-width: 140px;
+      height: 26px;
+      font-size: 11px;
+    }
+    .font-preview-list {
+      max-height: 172px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-right: 2px;
+    }
+    .font-preview-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: #202028;
+      color: var(--text-primary);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+    .font-preview-item:hover {
+      background: #292935;
+      border-color: rgba(168, 130, 255, 0.35);
+    }
+    .font-preview-item.active {
+      background: rgba(124, 92, 255, 0.22);
+      border-color: var(--accent);
+    }
+    .font-preview-name-col {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 0 1 48%;
+    }
+    .font-preview-name {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .font-preview-item.active .font-preview-name {
+      color: #fff;
+      font-weight: 600;
+    }
+    .font-origin-pill {
+      flex-shrink: 0;
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 600;
+    }
+    .font-origin-pill.pc { background: rgba(74, 222, 128, 0.16); color: #86efac; }
+    .font-origin-pill.saved { background: rgba(168, 130, 255, 0.22); color: #d8c6ff; }
+    .font-origin-pill.web { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .font-preview-sample {
+      font-size: 15px;
+      line-height: 1.2;
+      color: #f3f3fa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: right;
+      flex: 1 1 52%;
+    }
+    .font-pc-add-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .font-pc-add-row input[type="text"] {
+      flex: 1;
+      height: 25px;
+      font-size: 11px;
+    }
+    .prop-width-row {
+      display: flex;
+      gap: 5px;
+      align-items: flex-end;
+    }
+    .prop-width-row .prop-field {
+      flex: 1;
+      margin: 0;
+    }
     .modal-footer {
       padding: 9px 14px; background: #19191f; border-top: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1547,7 +1702,6 @@
       .prop-grid { grid-template-columns: 1fr; }
       .toast-stack { right: 10px; left: 10px; bottom: calc(34px + var(--safe-bottom)); align-items: center; }
       .toast { max-width: 100%; }
-      .raw-overlay-pill { top: 6px; right: 8px; left: 8px; justify-content: space-between; font-size: 10.5px; }
       .empty-canvas-card { width: calc(100% - 20px); max-width: 310px; padding: 16px 14px; }
       .empty-canvas-card > div { flex-wrap: wrap; justify-content: center; }
     }
@@ -1703,6 +1857,10 @@
               <span class="menu-action-left"><i data-lucide="upload" width="13" height="13"></i> Cargar fuente local (.ttf / .otf)…</span>
               <span class="menu-shortcut"></span>
             </button>
+            <button class="menu-action" id="btnMenuDetectPcFonts" type="button">
+              <span class="menu-action-left"><i data-lucide="monitor" width="13" height="13"></i> Detectar fuentes instaladas en PC…</span>
+              <span class="menu-shortcut"></span>
+            </button>
             <div class="menu-sep"></div>
             <button class="menu-action" id="btnMenuSaveStyle" type="button">
               <span class="menu-action-left"><i data-lucide="plus" width="13" height="13"></i> Guardar estilo actual…</span>
@@ -1856,7 +2014,7 @@
 
         <div class="opt-seg">
           <span class="opt-label">T</span>
-          <input type="number" id="inpFontSize" min="10" max="200" value="28" style="width: 50px;" title="Tamaño (px)">
+          <input type="number" id="inpFontSize" min="4" max="240" value="28" style="width: 50px;" title="Tamaño (px)">
           <button class="btn active" id="btnAutoFit" title="Auto-ajustar tamaño dentro del globo">Auto</button>
         </div>
 
@@ -2197,14 +2355,6 @@
         <div class="doc-tabs-bar" id="docTabsBar" role="tablist" aria-label="Páginas abiertas"></div>
 
         <main class="canvas-stage" id="canvasStage">
-          <!-- RAW overlay slider pill (ONLY visible when RAW is toggled ON) -->
-          <div class="raw-overlay-pill" id="rawOverlayPill">
-            <span style="color:var(--pink);font-weight:600;">RAW</span>
-            <input type="range" id="rngRawOpacity" min="10" max="100" value="65" style="width:72px;" title="Opacidad del RAW">
-            <span id="lblRawOpacity" style="font-variant-numeric:tabular-nums;">65%</span>
-            <button class="btn btn-ghost btn-xs" id="btnHideRawQuick" style="color:var(--text-secondary);">Ocultar</button>
-          </div>
-
           <!-- Non-blocking Session Auto-Save Resume Banner -->
           <div class="session-resume-bar" id="sessionResumeBar" hidden role="status" aria-live="polite">
             <div class="session-resume-info">
@@ -2294,6 +2444,13 @@
                   <label for="inpOffsetY">Desfase Y (px)</label>
                   <input type="number" id="inpOffsetY" step="1" value="0">
                 </div>
+              </div>
+              <div class="prop-width-row">
+                <div class="prop-field">
+                  <label for="inpLayerBoxW">Ancho caja (px)</label>
+                  <input type="number" id="inpLayerBoxW" min="24" max="2400" step="4" value="0" placeholder="Auto">
+                </div>
+                <button class="btn" id="btnExpandSingleLine" style="height:26px;white-space:nowrap;padding:0 9px;" title="Extender el ancho de la caja para que el texto entre en 1 sola línea">1 línea</button>
               </div>
               <div class="prop-field">
                 <label for="inpTolerance">Tolerancia de borde de globo</label>
@@ -2472,6 +2629,10 @@
               <div style="display:flex;gap:5px;">
                 <button class="btn btn-xs" id="btnAttachRawCurrent" style="flex:1;">Cargar RAWs</button>
                 <button class="btn btn-xs" id="btnToggleRawPanel" style="flex:1;">Ver RAW (R)</button>
+              </div>
+              <div class="prop-field" style="margin-top:4px;">
+                <label for="rngRawOpacity">Opacidad RAW <span id="lblRawOpacity">65%</span></label>
+                <input type="range" id="rngRawOpacity" min="10" max="100" value="65" title="Opacidad del RAW">
               </div>
             </div>
           </div>
@@ -2703,12 +2864,19 @@
 
   <!-- MODAL: CREATE / EDIT TYPER TEXT STYLE -->
   <div class="modal-backdrop" id="styleModal">
-    <div class="modal-card" style="max-width:450px;">
+    <div class="modal-card" style="max-width:560px;">
       <div class="modal-header">
         <span id="lblStyleModalTitle">Crear estilo de texto</span>
         <button class="btn btn-ghost btn-icon" id="btnCloseStyleModal"><i data-lucide="x" width="16" height="16"></i></button>
       </div>
       <div class="modal-body">
+        <!-- Live Style Preview -->
+        <div class="style-preview-wrap" id="styleLivePreviewWrap">
+          <span class="style-preview-meta" id="lblStylePreviewMeta">Comic Neue · 28px</span>
+          <button type="button" class="style-preview-bg-btn" id="btnToggleStylePreviewBg" title="Cambiar fondo claro / oscuro">Fondo oscuro</button>
+          <div class="style-preview-text" id="styleLivePreviewText" contenteditable="true" spellcheck="false">¡Hola! ¿Cómo estás hoy?</div>
+        </div>
+
         <div class="prop-grid">
           <div class="prop-field">
             <label for="inpNewStyleName">Nombre del estilo</label>
@@ -2734,17 +2902,34 @@
             </select>
           </div>
         </div>
-        <div class="prop-grid">
-          <div class="prop-field">
-            <label for="selEditStyleFont">Fuente</label>
-            <select id="selEditStyleFont"></select>
-          </div>
-          <div class="prop-field">
-            <label for="inpEditStyleSize">Tamaño (px)</label>
-            <input type="number" id="inpEditStyleSize" min="8" max="200" value="28">
+
+        <!-- Visual Searchable Font Picker + PC Fonts -->
+        <div class="prop-field">
+          <label for="inpSearchStyleFont">Fuente (vista previa en vivo · incluye fuentes instaladas en tu PC)</label>
+          <select id="selEditStyleFont" style="display:none;"></select>
+          <div class="font-picker-wrap" id="styleFontPickerBox">
+            <div class="font-picker-toolbar">
+              <input type="text" id="inpSearchStyleFont" placeholder="Buscar fuente (web, guardadas o de tu PC)…">
+              <button type="button" class="btn btn-xs" id="btnDetectPcFontsModal" title="Detectar automáticamente todas las fuentes instaladas en tu PC">
+                <i data-lucide="monitor" width="12" height="12"></i> Fuentes PC
+              </button>
+              <button type="button" class="btn btn-xs" id="btnLoadFontFromModal" title="Cargar archivo .ttf / .otf / .woff2">
+                <i data-lucide="upload" width="12" height="12"></i> .ttf/.otf
+              </button>
+            </div>
+            <div class="font-preview-list" id="styleFontPreviewList"></div>
+            <div class="font-pc-add-row">
+              <input type="text" id="inpAddPcFont" placeholder="O escribe el nombre de cualquier fuente instalada en tu PC (ej. CC Wild Words)">
+              <button type="button" class="btn btn-xs" id="btnAddPcFont">+ Usar</button>
+            </div>
           </div>
         </div>
-        <div class="prop-grid">
+
+        <div class="prop-grid" style="grid-template-columns:1fr 1fr 1fr;">
+          <div class="prop-field">
+            <label for="inpEditStyleSize">Tamaño (px)</label>
+            <input type="number" id="inpEditStyleSize" min="4" max="240" value="28">
+          </div>
           <div class="prop-field">
             <label for="inpEditStyleLH">Interlineado</label>
             <input type="number" id="inpEditStyleLH" min="0.8" max="2.5" step="0.05" value="1.16">
@@ -3331,6 +3516,10 @@
         upperDrawerCollapsed: false,
         panTool: false,
         draggingWmResize: null,
+        draggingTextResize: null,
+        pcFonts: [],
+        fontOrigins: new Map(),
+        stylePreviewDarkBg: false,
 
         pasteMode: true,
         textMode: 'bubble',
@@ -3444,14 +3633,187 @@
         } catch (_) {}
       }
 
-      function ensureFontInDropdown(fontName, labelSuffix = ' (Local)') {
+      const PC_FONTS_STORAGE_KEY = 'zumi_typer_pc_fonts_v1';
+      const BUILTIN_WEB_FONTS = new Set(['Comic Neue', 'Patrick Hand', 'Inter', 'Nunito', 'Montserrat', 'Bangers', 'Oswald']);
+      const COMMON_PC_AND_MANGA_FONTS = [
+        'CC Wild Words', 'CC Wild Words Roman', 'Wild Words', 'WildWords', 'Anime Ace', 'Anime Ace 2.0 BB', 'Anime Ace 3 BB',
+        'MightMakesRight', 'Might Makes Right BB', 'Komika Axis', 'Komika Hand', 'Komika Text', 'Komika Title',
+        'BadaBoom BB', 'Digital Strip', 'Digital Strip 2.0 BB', 'Laffayette Comic Pro', 'Blambot Casual',
+        'DeathRattle BB', 'BackIssues BB', 'JackArmstrong BB', 'Action Man', 'TrashHand', 'Shlop', 'Ames',
+        'Arial', 'Arial Black', 'Arial Narrow', 'ArialMT', 'Bahnschrift', 'Calibri', 'Cambria', 'Candara',
+        'Century Gothic', 'Comic Sans MS', 'Consolas', 'Constantia', 'Corbel', 'Courier New', 'Ebrima',
+        'Franklin Gothic Medium', 'Gabriola', 'Gadugi', 'Georgia', 'Impact', 'Ink Free', 'Lucida Console',
+        'Lucida Sans Unicode', 'Malgun Gothic', 'Microsoft Sans Serif', 'MV Boli', 'Palatino Linotype',
+        'Segoe Print', 'Segoe Script', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana',
+        'Helvetica Neue', 'Avenir Next', 'Futura', 'Gill Sans', 'Trebuchet MS'
+      ];
+
+      function normalizeFontName(raw) {
+        return String(raw || '').replace(/["']/g, '').trim();
+      }
+
+      let _fontProbeCanvas = null;
+      let _fontProbeCtx = null;
+      const _fontProbeBaseCache = {};
+      function isFontInstalledOnPC(family) {
+        const fam = normalizeFontName(family);
+        if (!fam) return false;
+        try {
+          if (document.fonts && [...document.fonts].some(f => f.status === 'loaded' && normalizeFontName(f.family).toLowerCase() === fam.toLowerCase())) {
+            return true;
+          }
+        } catch (_) {}
+        if (!_fontProbeCanvas) {
+          _fontProbeCanvas = document.createElement('canvas');
+          _fontProbeCtx = _fontProbeCanvas.getContext('2d');
+        }
+        const ctx = _fontProbeCtx;
+        if (!ctx) return false;
+        const sample = 'mmmmmmmmmmlliW@#123¡¿';
+        const bases = ['monospace', 'serif', 'sans-serif'];
+        for (const base of bases) {
+          if (_fontProbeBaseCache[base] === undefined) {
+            ctx.font = `48px ${base}`;
+            _fontProbeBaseCache[base] = ctx.measureText(sample).width;
+          }
+          ctx.font = `48px "${fam}", ${base}`;
+          const w = ctx.measureText(sample).width;
+          if (Math.abs(w - _fontProbeBaseCache[base]) > 0.15) return true;
+        }
+        return false;
+      }
+
+      function getFontOrigin(fontName) {
+        const fam = normalizeFontName(fontName);
+        if (state.fontOrigins.has(fam)) return state.fontOrigins.get(fam);
+        if (BUILTIN_WEB_FONTS.has(fam)) return 'web';
+        if (state.pcFonts.includes(fam)) return 'pc';
+        return 'saved';
+      }
+
+      function ensureFontInDropdown(fontName, labelSuffix = ' (Local)', origin = null) {
+        const fam = normalizeFontName(fontName);
+        if (!fam) return;
+        const resolvedOrigin = origin || (labelSuffix.includes('PC') ? 'pc' : (BUILTIN_WEB_FONTS.has(fam) ? 'web' : 'saved'));
+        if (!state.fontOrigins.has(fam) || resolvedOrigin === 'saved') {
+          state.fontOrigins.set(fam, resolvedOrigin);
+        }
         const selEl = $('selFontFamily');
-        if (selEl && ![...selEl.options].some(o => o.value === fontName)) {
+        if (selEl && ![...selEl.options].some(o => o.value === fam)) {
           const o = document.createElement('option');
-          o.value = fontName;
-          o.textContent = `${fontName}${labelSuffix}`;
+          o.value = fam;
+          o.textContent = `${fam}${labelSuffix}`;
           selEl.appendChild(o);
         }
+      }
+
+      function savePcFontsToStorage() {
+        try {
+          const uniq = [...new Set(state.pcFonts.map(normalizeFontName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+          state.pcFonts = uniq;
+          localStorage.setItem(PC_FONTS_STORAGE_KEY, JSON.stringify(uniq));
+        } catch (_) {}
+      }
+
+      function initPcFontsOnStartup() {
+        BUILTIN_WEB_FONTS.forEach(f => state.fontOrigins.set(f, 'web'));
+        let stored = [];
+        try {
+          const raw = localStorage.getItem(PC_FONTS_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) stored = parsed.map(normalizeFontName).filter(Boolean);
+          }
+        } catch (_) {}
+        const styleFontNames = (state.styles || []).map(s => normalizeFontName(s.fontFamily)).filter(Boolean);
+        const candidates = [...new Set([...COMMON_PC_AND_MANGA_FONTS, ...styleFontNames])];
+        const detected = [];
+        for (const fam of candidates) {
+          if (BUILTIN_WEB_FONTS.has(fam)) continue;
+          if (isFontInstalledOnPC(fam)) detected.push(fam);
+        }
+        const merged = [...new Set([...stored, ...detected])].sort((a, b) => a.localeCompare(b));
+        state.pcFonts = merged;
+        merged.forEach(fam => {
+          if (!BUILTIN_WEB_FONTS.has(fam)) ensureFontInDropdown(fam, ' (PC)', 'pc');
+        });
+        if (merged.length > stored.length) savePcFontsToStorage();
+      }
+
+      async function detectAllPCFonts() {
+        let queryFn = null;
+        try {
+          if (typeof window.queryLocalFonts === 'function') queryFn = () => window.queryLocalFonts();
+          else if (window.parent && window.parent !== window && typeof window.parent.queryLocalFonts === 'function') {
+            queryFn = () => window.parent.queryLocalFonts();
+          }
+        } catch (_) {}
+
+        if (queryFn) {
+          try {
+            const fonts = await queryFn();
+            const families = new Set();
+            for (const f of (fonts || [])) {
+              const fam = normalizeFontName(f && f.family);
+              if (fam) families.add(fam);
+            }
+            if (families.size > 0) {
+              const merged = [...new Set([...state.pcFonts, ...families])].sort((a, b) => a.localeCompare(b));
+              state.pcFonts = merged;
+              savePcFontsToStorage();
+              merged.forEach(fam => {
+                if (!BUILTIN_WEB_FONTS.has(fam)) ensureFontInDropdown(fam, ' (PC)', 'pc');
+              });
+              if ($('styleModal') && $('styleModal').classList.contains('open')) {
+                syncStyleModalFontSelect($('selEditStyleFont').value);
+                renderStyleFontPickerList($('inpSearchStyleFont').value);
+                updateStyleModalPreview();
+              }
+              showToast(`${families.size} fuentes instaladas en tu PC cargadas y listas.`, 'success');
+              return families.size;
+            }
+          } catch (err) {
+            // Permission denied or iframe Permissions-Policy restriction — fall through to probe + guidance
+          }
+        }
+
+        // Fallback: probe common Windows/Mac + scanlation fonts
+        const beforeCount = state.pcFonts.length;
+        const found = [];
+        for (const fam of COMMON_PC_AND_MANGA_FONTS) {
+          if (!BUILTIN_WEB_FONTS.has(fam) && isFontInstalledOnPC(fam)) found.push(fam);
+        }
+        const merged = [...new Set([...state.pcFonts, ...found])].sort((a, b) => a.localeCompare(b));
+        state.pcFonts = merged;
+        savePcFontsToStorage();
+        merged.forEach(fam => {
+          if (!BUILTIN_WEB_FONTS.has(fam)) ensureFontInDropdown(fam, ' (PC)', 'pc');
+        });
+        if ($('styleModal') && $('styleModal').classList.contains('open')) {
+          syncStyleModalFontSelect($('selEditStyleFont').value);
+          renderStyleFontPickerList($('inpSearchStyleFont').value);
+          updateStyleModalPreview();
+        }
+        if (merged.length > 0) {
+          showToast(`${merged.length} fuentes de PC disponibles. Para añadir otra instalada, escribe su nombre abajo.`, 'info');
+        } else {
+          showToast('Tu navegador restringió la lectura automática; escribe abajo el nombre exacto de la fuente instalada en tu PC.', 'warn');
+        }
+        return merged.length - beforeCount;
+      }
+
+      function addManualPcFont(rawName) {
+        const fam = normalizeFontName(rawName);
+        if (!fam) { showToast('Escribe el nombre de la fuente instalada en tu PC.', 'warn'); return null; }
+        if (!state.pcFonts.includes(fam) && !BUILTIN_WEB_FONTS.has(fam)) {
+          state.pcFonts.push(fam);
+          savePcFontsToStorage();
+        }
+        ensureFontInDropdown(fam, BUILTIN_WEB_FONTS.has(fam) ? '' : ' (PC)', BUILTIN_WEB_FONTS.has(fam) ? 'web' : 'pc');
+        const detected = isFontInstalledOnPC(fam);
+        if (detected) showToast(`Fuente "${fam}" detectada en tu PC y seleccionada.`, 'success');
+        else showToast(`"${fam}" añadida (si no cambia la vista previa, verifica el nombre exacto en tu PC).`, 'warn');
+        return fam;
       }
 
       async function loadSavedFontsFromIndexedDB() {
@@ -4430,8 +4792,8 @@
       function buildCanvasFont(style, sizePx) {
         const italic = style.italic ? 'italic ' : '';
         const bold = style.bold ? '700 ' : '400 ';
-        const fam = style.fontFamily.includes(' ') ? `"${style.fontFamily}"` : style.fontFamily;
-        return `${italic}${bold}${sizePx}px ${fam}, sans-serif`;
+        const safeFam = String(style.fontFamily || 'Comic Neue').replace(/"/g, '').trim() || 'Comic Neue';
+        return `${italic}${bold}${sizePx}px "${safeFam}", sans-serif`;
       }
 
       function getSpanAtBand(geometry, yTop, yBottom, widthFactor = 1.0) {
@@ -4576,7 +4938,7 @@
         const align = normalizeAlign(style.align);
         const display = style.uppercase ? text.toUpperCase() : text;
         const pad = Math.min(style.margin, Math.max(2, Math.floor(Math.min(box.w, box.h) * 0.14)));
-        const maxW = Math.max(24, box.w - pad * 2), lineHeightPx = fontSize * style.lineHeight;
+        const maxW = Math.max(12, box.w - pad * 2), lineHeightPx = fontSize * style.lineHeight;
         measureCtx.font = buildCanvasFont(style, fontSize);
         const lines = [];
         for (const para of display.split(/\r?\n/)) {
@@ -4841,9 +5203,31 @@
             const fallback = layer.ocrBox || { x: layer.seedX - 110, y: layer.seedY - 75, w: 220, h: 150 };
             layer.geometry = detectBubbleGeometry(layer.seedX, layer.seedY, s.margin, state.tolerance, fallback);
           }
+          if (layer.manualWidth && layer.manualWidth >= 24) {
+            const gb = layer.geometry.bounds;
+            const cx = gb.x + gb.w / 2;
+            const cy = gb.y + gb.h / 2;
+            const mw = Math.max(24, layer.manualWidth);
+            const mh = Math.max(16, layer.manualHeight || gb.h);
+            const mbox = { x: cx - mw / 2, y: cy - mh / 2, w: mw, h: mh };
+            if (s.autoFit) {
+              let lo = 4, hi = Math.max(s.fontSize, 4), bestRect = null;
+              while (lo <= hi) {
+                const mid = Math.floor((lo + hi) / 2);
+                const res = wrapIntoRect(text, s, mbox, mid);
+                if (res.fitsBox) { bestRect = res; lo = mid + 1; } else hi = mid - 1;
+              }
+              layer.layout = bestRect || wrapIntoRect(text, s, mbox, Math.min(s.fontSize, 4));
+            } else {
+              layer.layout = wrapIntoRect(text, s, mbox, Math.max(4, s.fontSize));
+            }
+            layer.x = mbox.x; layer.y = mbox.y; layer.w = mbox.w; layer.h = mbox.h;
+            rebuildLayerRenderCache(layer);
+            return;
+          }
           let chosen = null;
           if (s.autoFit) {
-            let lo = 9, hi = Math.max(s.fontSize, 14), best = null;
+            let lo = 4, hi = Math.max(s.fontSize, 4), best = null;
             while (lo <= hi) {
               const mid = Math.floor((lo + hi) / 2);
               const res = tryWrapIntoBubble(text, s, layer.geometry, mid);
@@ -4854,14 +5238,18 @@
             chosen = tryWrapIntoBubble(text, s, layer.geometry, s.fontSize);
           }
           if (!chosen) {
-            // Auto-fit cleanly inside the bounding box so text never overflows or clips!
-            let lo = 9, hi = Math.max(s.fontSize, 14), bestRect = null;
-            while (lo <= hi) {
-              const mid = Math.floor((lo + hi) / 2);
-              const res = wrapIntoRect(text, s, layer.geometry.bounds, mid);
-              if (res.fitsBox) { bestRect = res; lo = mid + 1; } else hi = mid - 1;
+            if (s.autoFit) {
+              // Auto-fit cleanly inside the bounding box down to 4px so text never overflows or clips!
+              let lo = 4, hi = Math.max(s.fontSize, 4), bestRect = null;
+              while (lo <= hi) {
+                const mid = Math.floor((lo + hi) / 2);
+                const res = wrapIntoRect(text, s, layer.geometry.bounds, mid);
+                if (res.fitsBox) { bestRect = res; lo = mid + 1; } else hi = mid - 1;
+              }
+              chosen = bestRect || wrapIntoRect(text, s, layer.geometry.bounds, Math.min(s.fontSize, 4));
+            } else {
+              chosen = wrapIntoRect(text, s, layer.geometry.bounds, Math.max(4, s.fontSize));
             }
-            chosen = bestRect || wrapIntoRect(text, s, layer.geometry.bounds, 10);
           }
           layer.layout = chosen;
           layer.x = layer.geometry.bounds.x; layer.y = layer.geometry.bounds.y;
@@ -4872,38 +5260,39 @@
             layer.quad = detectPerspectiveQuad(layer.seedX, layer.seedY, s.margin, state.tolerance, layer.ocrBox);
           }
           const q = layer.quad;
-          const avgW = Math.max(44, (Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) + Math.hypot(q[2].x - q[3].x, q[2].y - q[3].y)) / 2);
-          const avgH = Math.max(32, (Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y) + Math.hypot(q[2].x - q[1].x, q[2].y - q[1].y)) / 2);
+          const avgW = Math.max(20, (Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) + Math.hypot(q[2].x - q[3].x, q[2].y - q[3].y)) / 2);
+          const avgH = Math.max(14, (Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y) + Math.hypot(q[2].x - q[1].x, q[2].y - q[1].y)) / 2);
           const box = { x: 0, y: 0, w: avgW, h: avgH };
-          let best = null;
           if (s.autoFit) {
-            let lo = 9, hi = Math.max(s.fontSize, 16);
+            let lo = 4, hi = Math.max(s.fontSize, 4), best = null;
             while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const res = wrapIntoRect(text, s, box, mid); if (res.fitsBox) { best = res; lo = mid + 1; } else hi = mid - 1; }
+            layer.layout = best || wrapIntoRect(text, s, box, Math.min(s.fontSize, 4));
+          } else {
+            layer.layout = wrapIntoRect(text, s, box, Math.max(4, s.fontSize));
           }
-          layer.layout = best || wrapIntoRect(text, s, box, Math.min(s.fontSize, 12));
           layer.layout.bbox = { x: 0, y: 0, w: avgW, h: avgH };
           const xs = q.map(p => p.x), ys = q.map(p => p.y);
           layer.x = Math.min(...xs); layer.y = Math.min(...ys);
           layer.w = Math.max(...xs) - layer.x; layer.h = Math.max(...ys) - layer.y;
         } else if (layer.mode === 'narration') {
-          const box = { x: layer.x, y: layer.y, w: Math.max(44, layer.w), h: Math.max(28, layer.h) };
-          let best = null;
+          const box = { x: layer.x, y: layer.y, w: Math.max(24, layer.w), h: Math.max(16, layer.h) };
           if (s.autoFit) {
-            let lo = 9, hi = Math.max(s.fontSize, 14);
+            let lo = 4, hi = Math.max(s.fontSize, 4), best = null;
             while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const res = wrapIntoRect(text, s, box, mid); if (res.fitsBox) { best = res; lo = mid + 1; } else hi = mid - 1; }
+            layer.layout = best || wrapIntoRect(text, s, box, Math.min(s.fontSize, 4));
+          } else {
+            layer.layout = wrapIntoRect(text, s, box, Math.max(4, s.fontSize));
           }
-          layer.layout = best || wrapIntoRect(text, s, box, Math.min(s.fontSize, 11));
         } else if (layer.ocrBox) {
           // Floating text placed from an OCR coordinate box: wrap & optically center right inside the OCR box!
           const b = layer.ocrBox;
-          const fitBox = { x: b.x, y: b.y, w: Math.max(36, b.w), h: Math.max(24, b.h) };
-          let best = null;
+          const fitBox = { x: b.x, y: b.y, w: Math.max(20, b.w), h: Math.max(14, b.h) };
           if (s.autoFit) {
-            let lo = 9, hi = Math.max(s.fontSize, 16);
+            let lo = 4, hi = Math.max(s.fontSize, 4), best = null;
             while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const res = wrapIntoRect(text, s, fitBox, mid); if (res.fitsBox) { best = res; lo = mid + 1; } else hi = mid - 1; }
-            layer.layout = best || wrapIntoRect(text, s, fitBox, Math.min(s.fontSize, 10));
+            layer.layout = best || wrapIntoRect(text, s, fitBox, Math.min(s.fontSize, 4));
           } else {
-            layer.layout = wrapIntoRect(text, s, fitBox, s.fontSize);
+            layer.layout = wrapIntoRect(text, s, fitBox, Math.max(4, s.fontSize));
           }
           layer.x = fitBox.x; layer.y = fitBox.y; layer.w = fitBox.w; layer.h = fitBox.h;
         } else {
@@ -5302,6 +5691,22 @@
         if (isWatermarkLayer(layer) || layer.mode === 'narration') {
           return { x: layer.x + ox, y: layer.y + oy, w: layer.w, h: layer.h };
         }
+        if (layer.mode === 'floating' && layer.ocrBox) {
+          const ob = layer.ocrBox;
+          const bb = layer.layout && layer.layout.bbox ? layer.layout.bbox : ob;
+          const h = Math.max(ob.h, bb.h);
+          const cy = ob.y + ob.h / 2;
+          return { x: ob.x + ox, y: cy - h / 2 + oy, w: ob.w, h };
+        }
+        if (layer.mode === 'bubble' && layer.manualWidth && layer.manualWidth >= 24 && layer.geometry && layer.geometry.bounds) {
+          const gb = layer.geometry.bounds;
+          const bb = layer.layout && layer.layout.bbox ? layer.layout.bbox : gb;
+          const cx = gb.x + gb.w / 2;
+          const cy = gb.y + gb.h / 2;
+          const w = layer.manualWidth;
+          const h = Math.max(layer.manualHeight || gb.h, bb.h);
+          return { x: cx - w / 2 + ox, y: cy - h / 2 + oy, w, h };
+        }
         if (layer.layout && layer.layout.bbox) {
           return { x: layer.layout.bbox.x + ox, y: layer.layout.bbox.y + oy, w: layer.layout.bbox.w, h: layer.layout.bbox.h };
         }
@@ -5417,10 +5822,22 @@
             ctx.beginPath(); ctx.moveTo(0, -b.h / 2); ctx.lineTo(0, -b.h / 2 - stalkLen); ctx.stroke();
             ctx.beginPath(); ctx.arc(0, -b.h / 2 - stalkLen, 5.5 / state.zoom, 0, Math.PI * 2);
             ctx.fillStyle = isWm ? '#f3b6c2' : '#a882ff'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 / state.zoom; ctx.stroke();
-            const hs = (isWm ? 8 : 6) / state.zoom; ctx.fillStyle = '#ffffff'; ctx.strokeStyle = isWm ? '#d66f8e' : '#7c5cff';
+            const hs = (isWm ? 8 : 6.5) / state.zoom; ctx.fillStyle = '#ffffff'; ctx.strokeStyle = isWm ? '#d66f8e' : '#7c5cff';
             [[-b.w/2, -b.h/2], [b.w/2, -b.h/2], [-b.w/2, b.h/2], [b.w/2, b.h/2]].forEach(([hx, hy]) => {
               ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs); ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
             });
+            if (!isWm) {
+              const pw = 5.5 / state.zoom;
+              const ph = Math.min(Math.max(10 / state.zoom, b.h * 0.48), 20 / state.zoom);
+              const pr = 2.5 / state.zoom;
+              [-b.w / 2, b.w / 2].forEach((hx) => {
+                ctx.beginPath();
+                if (typeof ctx.roundRect === 'function') ctx.roundRect(hx - pw / 2, -ph / 2, pw, ph, pr);
+                else ctx.rect(hx - pw / 2, -ph / 2, pw, ph);
+                ctx.fill();
+                ctx.stroke();
+              });
+            }
             ctx.restore();
           }
         }
@@ -5446,6 +5863,7 @@
         const layer = {
           id: uid('layer'), lineIndex, text: text || 'Texto', mode: chosenMode,
           seedX, seedY, ocrBox: ocrBox ? { ...ocrBox } : null,
+          manualWidth: null, manualHeight: null,
           x: ocrBox ? ocrBox.x : seedX - 100, y: ocrBox ? ocrBox.y : seedY - 45,
           w: ocrBox ? ocrBox.w : 200, h: ocrBox ? ocrBox.h : 90,
           offsetX: 0, offsetY: 0, visible: true, locked: false,
@@ -5901,6 +6319,7 @@
           wmScale: l.wmScale ?? null, wmOpacity: l.wmOpacity ?? null, wmBlend: l.wmBlend || 'source-over',
           lineIndex: l.lineIndex, text: l.text, mode: l.mode,
           seedX: l.seedX, seedY: l.seedY, ocrBox: l.ocrBox ? { ...l.ocrBox } : null,
+          manualWidth: l.manualWidth || null, manualHeight: l.manualHeight || null,
           x: l.x, y: l.y, w: l.w, h: l.h, offsetX: l.offsetX, offsetY: l.offsetY,
           visible: l.visible, locked: l.locked, perspectiveEnabled: !!l.perspectiveEnabled,
           quad: l.quad ? l.quad.map(p => ({ ...p })) : null,
@@ -6861,6 +7280,17 @@
         $('inpTolerance').value = state.tolerance;
         $('inpOffsetX').value = sel ? Math.round(sel.offsetX || 0) : 0; $('inpOffsetY').value = sel ? Math.round(sel.offsetY || 0) : 0;
         $('inpOffsetX').disabled = !sel; $('inpOffsetY').disabled = !sel;
+        const canResizeBox = !!(sel && !isWatermarkLayer(sel) && !sel.perspectiveEnabled);
+        if ($('inpLayerBoxW')) {
+          $('inpLayerBoxW').disabled = !canResizeBox;
+          if (canResizeBox) {
+            const vb = getLayerVisualBounds(sel);
+            $('inpLayerBoxW').value = Math.round(vb.w || sel.w || 0);
+          } else {
+            $('inpLayerBoxW').value = '';
+          }
+        }
+        if ($('btnExpandSingleLine')) $('btnExpandSingleLine').disabled = !canResizeBox;
         const modeNames = { bubble: 'Texto globo', multibubble: 'Multiglobo', narration: 'Narración', floating: 'Flotante/SFX', perspective: 'Perspectiva 4pts' };
         $('lblSelectedLayerMode').textContent = sel ? (modeNames[sel.mode] || sel.mode) : 'Herramienta';
         $('btnNarrationBgToggle').textContent = `Fondo caja: ${s.boxBgEnabled ? 'Sí' : 'Off'}`;
@@ -6883,7 +7313,6 @@
         $('btnTogglePerspQuad').innerHTML = `<i data-lucide="box" width="13" height="13"></i> ${isPersp ? 'Desactivar malla 4 esquinas' : 'Activar malla 4 esquinas'}`;
 
         // RAW & Watermark UI sync
-        $('rawOverlayPill').classList.toggle('visible', state.showRawOverlay && !!state.rawCanvas);
         $('btnRawQuickToggle').classList.toggle('active', state.showRawOverlay);
         $('btnToggleRawPanel').classList.toggle('active', state.showRawOverlay);
         $('rngRawOpacity').value = state.rawOpacity; $('lblRawOpacity').textContent = `${state.rawOpacity}%`;
@@ -7540,6 +7969,64 @@
         return null;
       }
 
+      function getResizeCursorForHandle(handle, rotDeg) {
+        const baseAngles = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 };
+        const ang = (((baseAngles[handle] || 0) + (rotDeg || 0)) % 180 + 180) % 180;
+        if (ang < 22.5 || ang >= 157.5) return 'ew-resize';
+        if (ang < 67.5) return 'nwse-resize';
+        if (ang < 112.5) return 'ns-resize';
+        return 'nesw-resize';
+      }
+
+      function hitTestTextResizeHandle(ix, iy) {
+        const sel = getSelectedLayer();
+        if (!sel || !sel.visible || isWatermarkLayer(sel) || sel.perspectiveEnabled || !sel.layout) return null;
+        const b = getLayerVisualBounds(sel);
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        const rot = ((sel.transform && sel.transform.rotation) || 0) * Math.PI / 180;
+        const cos = Math.cos(rot), sin = Math.sin(rot);
+        const tol = (isCoarsePointer() ? 24 : 13) / state.zoom;
+        const handles = [
+          { name: 'e',  lx:  b.w / 2, ly: 0 },
+          { name: 'w',  lx: -b.w / 2, ly: 0 },
+          { name: 'nw', lx: -b.w / 2, ly: -b.h / 2 },
+          { name: 'ne', lx:  b.w / 2, ly: -b.h / 2 },
+          { name: 'se', lx:  b.w / 2, ly:  b.h / 2 },
+          { name: 'sw', lx: -b.w / 2, ly:  b.h / 2 }
+        ];
+        const ox = sel.offsetX || 0, oy = sel.offsetY || 0;
+        for (const h of handles) {
+          const wx = cx + h.lx * cos - h.ly * sin;
+          const wy = cy + h.lx * sin + h.ly * cos;
+          if (Math.hypot(ix - wx, iy - wy) <= tol) {
+            let origBox;
+            if (sel.mode === 'narration') {
+              origBox = { x: sel.x, y: sel.y, w: Math.max(24, sel.w), h: Math.max(16, sel.h) };
+            } else if (sel.mode === 'floating') {
+              if (sel.ocrBox) {
+                origBox = { x: sel.ocrBox.x, y: sel.ocrBox.y, w: Math.max(24, sel.ocrBox.w), h: Math.max(16, sel.ocrBox.h) };
+              } else {
+                origBox = { x: b.x - ox, y: b.y - oy, w: Math.max(24, b.w), h: Math.max(16, b.h) };
+              }
+            } else {
+              // bubble
+              origBox = { x: b.x - ox, y: b.y - oy, w: Math.max(24, b.w), h: Math.max(16, b.h) };
+            }
+            return {
+              layer: sel,
+              handle: h.name,
+              startPt: { x: ix, y: iy },
+              rot,
+              origBox,
+              origOffsetX: ox,
+              origOffsetY: oy,
+              moved: false
+            };
+          }
+        }
+        return null;
+      }
+
       function hitTestLayer(ix, iy) {
         for (let i = state.layers.length - 1; i >= 0; i--) {
           const l = state.layers[i];
@@ -7677,6 +8164,9 @@
 
         const wmCornerHit = hitTestWatermarkCorner(pt.x, pt.y);
         if (wmCornerHit) { state.draggingWmResize = wmCornerHit; return; }
+
+        const textResizeHit = hitTestTextResizeHandle(pt.x, pt.y);
+        if (textResizeHit) { state.draggingTextResize = textResizeHit; return; }
 
         const rotHit = hitTestRotationHandle(pt.x, pt.y);
         if (rotHit) {
@@ -7839,6 +8329,48 @@
           $('lblSelWmScale').textContent = `${r.layer.wmScale}%`;
           render(); return;
         }
+        if (state.draggingTextResize) {
+          const r = state.draggingTextResize;
+          const dx = pt.x - r.startPt.x, dy = pt.y - r.startPt.y;
+          if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) r.moved = true;
+          const cos = Math.cos(r.rot), sin = Math.sin(r.rot);
+          const dlx = dx * cos + dy * sin;
+          const dly = -dx * sin + dy * cos;
+          const ob = r.origBox;
+          const hName = r.handle;
+          let newW = ob.w, newH = ob.h;
+          if (hName.includes('e')) newW = Math.max(28, Math.round(ob.w + dlx));
+          if (hName.includes('w')) newW = Math.max(28, Math.round(ob.w - dlx));
+          if (hName.includes('s')) newH = Math.max(16, Math.round(ob.h + dly));
+          if (hName.includes('n')) newH = Math.max(16, Math.round(ob.h - dly));
+
+          const shiftLX = hName.includes('e') ? (newW - ob.w) / 2 : (hName.includes('w') ? -(newW - ob.w) / 2 : 0);
+          const shiftLY = hName.includes('s') ? (newH - ob.h) / 2 : (hName.includes('n') ? -(newH - ob.h) / 2 : 0);
+          const shiftWX = shiftLX * cos - shiftLY * sin;
+          const shiftWY = shiftLX * sin + shiftLY * cos;
+          const newCx = ob.x + ob.w / 2 + shiftWX;
+          const newCy = ob.y + ob.h / 2 + shiftWY;
+          const nextBox = { x: newCx - newW / 2, y: newCy - newH / 2, w: newW, h: newH };
+
+          if (r.layer.mode === 'narration') {
+            r.layer.x = nextBox.x; r.layer.y = nextBox.y; r.layer.w = nextBox.w; r.layer.h = nextBox.h;
+            r.layer.seedX = newCx; r.layer.seedY = newCy;
+          } else if (r.layer.mode === 'floating') {
+            r.layer.ocrBox = nextBox;
+            r.layer.seedX = newCx; r.layer.seedY = newCy;
+          } else if (r.layer.mode === 'bubble') {
+            r.layer.manualWidth = newW;
+            if (hName.includes('n') || hName.includes('s')) r.layer.manualHeight = newH;
+            r.layer.offsetX = r.origOffsetX + shiftWX;
+            r.layer.offsetY = r.origOffsetY + shiftWY;
+            $('inpOffsetX').value = Math.round(r.layer.offsetX);
+            $('inpOffsetY').value = Math.round(r.layer.offsetY);
+          }
+          if ($('inpLayerBoxW')) $('inpLayerBoxW').value = Math.round(newW);
+          computeLayerLayout(r.layer, false);
+          render();
+          return;
+        }
         if (state.draggingQuadCorner) {
           const { layer, cornerIdx } = state.draggingQuadCorner;
           layer.quad[cornerIdx].x = pt.x - (layer.offsetX || 0); layer.quad[cornerIdx].y = pt.y - (layer.offsetY || 0);
@@ -7863,12 +8395,30 @@
         if (state.draggingBoxDraft) {
           const d = state.draggingBoxDraft; d.x = Math.min(d.startX, pt.x); d.y = Math.min(d.startY, pt.y);
           d.w = Math.abs(pt.x - d.startX); d.h = Math.abs(pt.y - d.startY); render();
+          return;
+        }
+        // Hover cursor feedback over selection handles
+        if (e.target === canvas && !state.spacePressed && !state.panTool && state.activeTool !== 'zoom') {
+          const trHit = hitTestTextResizeHandle(pt.x, pt.y);
+          if (trHit) {
+            canvas.style.cursor = getResizeCursorForHandle(trHit.handle, (trHit.layer.transform && trHit.layer.transform.rotation) || 0);
+          } else if (hitTestQuadCorner(pt.x, pt.y)) {
+            canvas.style.cursor = 'move';
+          } else if (hitTestWatermarkCorner(pt.x, pt.y)) {
+            const wh = hitTestWatermarkCorner(pt.x, pt.y);
+            canvas.style.cursor = getResizeCursorForHandle(wh.corner, (wh.layer.transform && wh.layer.transform.rotation) || 0);
+          } else if (hitTestRotationHandle(pt.x, pt.y)) {
+            canvas.style.cursor = 'grab';
+          } else {
+            updateCanvasCursorForTool();
+          }
         }
       });
 
       window.addEventListener('mouseup', () => {
         if (state.isPanning) { state.isPanning = false; state.dragStart = null; canvas.style.cursor = state.panTool ? 'grab' : (state.pasteMode ? 'crosshair' : 'default'); return; }
         if (state.draggingWmResize) { state.draggingWmResize = null; pushHistory('Redimensionar marca'); syncAllUI(); return; }
+        if (state.draggingTextResize) { const moved = state.draggingTextResize.moved; state.draggingTextResize = null; if (moved) pushHistory('Ajustar ancho de texto'); syncAllUI(); render(); return; }
         if (state.draggingQuadCorner) { state.draggingQuadCorner = null; pushHistory('Ajustar perspectiva 4 pts'); syncAllUI(); return; }
         if (state.draggingRotation) { state.draggingRotation = null; pushHistory('Rotar texto'); syncAllUI(); return; }
         if (state.draggingLayer) { if (state.draggingLayer.moved) pushHistory('Mover capa'); state.draggingLayer = null; return; }
@@ -7950,6 +8500,7 @@
           state.draggingQuadCorner = null;
           state.draggingRotation = null;
           state.draggingWmResize = null;
+          state.draggingTextResize = null;
         }
 
         function fireSyntheticMouse(target, type, clientX, clientY, buttons) {
@@ -8422,7 +8973,16 @@
       $('btnBold').addEventListener('click', () => updateStyleProp('bold', !getEditableStyleTarget().bold, false, 'Negrita'));
       $('btnItalic').addEventListener('click', () => updateStyleProp('italic', !getEditableStyleTarget().italic, false, 'Cursiva'));
       $('btnUpper').addEventListener('click', () => updateStyleProp('uppercase', !getEditableStyleTarget().uppercase, false, 'Mayúsculas'));
-      $('inpFontSize').addEventListener('input', (e) => updateStyleProp('fontSize', clamp(Number(e.target.value) || 24, 10, 200), false));
+      $('inpFontSize').addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const v = Number(e.target.value);
+        if (Number.isFinite(v) && v >= 4) updateStyleProp('fontSize', clamp(v, 4, 240), false);
+      });
+      $('inpFontSize').addEventListener('change', (e) => {
+        const v = clamp(Number(e.target.value) || 12, 4, 240);
+        e.target.value = Math.round(v);
+        updateStyleProp('fontSize', v, false);
+      });
       $('btnAutoFit').addEventListener('click', () => updateStyleProp('autoFit', !getEditableStyleTarget().autoFit, false, 'Auto-ajustar'));
       ['btnAlignLeft', 'btnAlignCenter', 'btnAlignRight'].forEach(id => $(id).addEventListener('click', () => updateStyleProp('align', $(id).dataset.align, false, 'Alineación')));
       $('inpLineHeight').addEventListener('input', (e) => updateStyleProp('lineHeight', clamp(Number(e.target.value) || 1.18, 0.8, 2.5), false));
@@ -8607,6 +9167,7 @@
       $('btnMenuStampAll').addEventListener('click', () => $('btnStampBothAllPages').click());
       $('btnMenuClearLayers').addEventListener('click', () => $('btnClearLayers').click());
       $('btnMenuLoadFont').addEventListener('click', () => $('fileFontInput').click());
+      $('btnMenuDetectPcFonts').addEventListener('click', () => { closeAllMenus(); detectAllPCFonts(); });
       $('btnMenuSaveStyle').addEventListener('click', () => $('btnSaveStylePreset').click());
       $('btnMenuNewFolder').addEventListener('click', () => $('btnNewStyleFolder').click());
       $('btnMenuImportStyles').addEventListener('click', () => $('fileStylesImport').click());
@@ -8728,8 +9289,8 @@
       $('btnPasteMode').addEventListener('click', () => { state.pasteMode = !state.pasteMode; if (state.pasteMode) state.activeTool = 'text'; updateCanvasCursorForTool(); syncToolbarUI(); });
       $('btnRealignSelected').addEventListener('click', () => {
         const sel = getSelectedTextLayer();
-        if (sel) { sel.seedX += (sel.offsetX || 0); sel.seedY += (sel.offsetY || 0); sel.offsetX = 0; sel.offsetY = 0; computeLayerLayout(sel, true); pushHistory('Re-centrar globo'); syncAllUI(); render(); showToast('Globo recentrado ópticamente.', 'success'); }
-        else if (state.layers.some(l => !isWatermarkLayer(l))) { state.layers.forEach(l => { if (!isWatermarkLayer(l)) { l.offsetX = 0; l.offsetY = 0; computeLayerLayout(l, true); } }); pushHistory('Re-centrar todo'); syncAllUI(); render(); }
+        if (sel) { sel.seedX += (sel.offsetX || 0); sel.seedY += (sel.offsetY || 0); sel.offsetX = 0; sel.offsetY = 0; sel.manualWidth = null; sel.manualHeight = null; computeLayerLayout(sel, true); pushHistory('Re-centrar globo'); syncAllUI(); render(); showToast('Globo recentrado ópticamente.', 'success'); }
+        else if (state.layers.some(l => !isWatermarkLayer(l))) { state.layers.forEach(l => { if (!isWatermarkLayer(l)) { l.offsetX = 0; l.offsetY = 0; l.manualWidth = null; l.manualHeight = null; computeLayerLayout(l, true); } }); pushHistory('Re-centrar todo'); syncAllUI(); render(); }
       });
 
       $('btnPrevLine').addEventListener('click', () => {
@@ -8880,7 +9441,6 @@
       }
       $('btnRawQuickToggle').addEventListener('click', toggleRawOverlay);
       $('btnToggleRawPanel').addEventListener('click', toggleRawOverlay);
-      $('btnHideRawQuick').addEventListener('click', () => { state.showRawOverlay = false; syncToolbarUI(); render(); });
       $('rngRawOpacity').addEventListener('input', (e) => { state.rawOpacity = Number(e.target.value); $('lblRawOpacity').textContent = `${state.rawOpacity}%`; render(); });
 
       $('btnPrevPage').addEventListener('click', () => switchToPage(state.activePageIndex - 1));
@@ -9089,12 +9649,7 @@
           selF.value = state.styleFolders.some(f => f.id === base.folderId) ? base.folderId : fallbackFolder;
         }
 
-        const selFont = $('selEditStyleFont'); selFont.innerHTML = '';
-        [...$('selFontFamily').options].forEach(o => { const opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.textContent; selFont.appendChild(opt); });
-        if (![...selFont.options].some(o => o.value === base.fontFamily)) {
-          const opt = document.createElement('option'); opt.value = base.fontFamily; opt.textContent = base.fontFamily; selFont.appendChild(opt);
-        }
-        selFont.value = base.fontFamily;
+        syncStyleModalFontSelect(base.fontFamily);
 
         $('selEditStyleMode').value = ['bubble','floating','narration','perspective'].includes(base.mode) ? base.mode : 'bubble';
         $('inpEditStyleSize').value = Math.round(base.fontSize || 28);
@@ -9112,8 +9667,175 @@
         $('wrapApplyStyleToPage').style.display = existingStyle ? 'flex' : 'none';
         $('btnConfirmSaveStyle').textContent = existingStyle ? 'Guardar cambios' : 'Crear estilo';
 
-        $('styleModal').classList.add('open'); $('inpNewStyleName').focus();
+        if ($('inpSearchStyleFont')) $('inpSearchStyleFont').value = '';
+        if ($('inpAddPcFont')) $('inpAddPcFont').value = '';
+        // Auto-select dark preview background for very light text colors so preview is immediately legible
+        const hex = (base.color || '#14141d').replace('#', '');
+        const r = parseInt(hex.slice(0,2), 16) || 0, g = parseInt(hex.slice(2,4), 16) || 0, bl = parseInt(hex.slice(4,6), 16) || 0;
+        const luma = 0.299 * r + 0.587 * g + 0.114 * bl;
+        state.stylePreviewDarkBg = luma > 185;
+        $('styleLivePreviewWrap').classList.toggle('dark-bg', state.stylePreviewDarkBg);
+        $('btnToggleStylePreviewBg').textContent = state.stylePreviewDarkBg ? 'Fondo claro' : 'Fondo oscuro';
+
+        renderStyleFontPickerList('');
+        updateStyleModalPreview();
+
+        $('styleModal').classList.add('open');
+        const activeRow = $('styleFontPreviewList').querySelector('.font-preview-item.active');
+        if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+        $('inpNewStyleName').focus();
       }
+
+      function syncStyleModalFontSelect(selectedFamily) {
+        const selFont = $('selEditStyleFont');
+        if (!selFont) return;
+        const chosen = normalizeFontName(selectedFamily || selFont.value || 'Comic Neue') || 'Comic Neue';
+        const seen = new Set();
+        selFont.innerHTML = '';
+        [...$('selFontFamily').options].forEach(o => {
+          const v = normalizeFontName(o.value);
+          if (!v || seen.has(v)) return;
+          seen.add(v);
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.textContent = o.textContent;
+          selFont.appendChild(opt);
+        });
+        if (!seen.has(chosen)) {
+          const opt = document.createElement('option');
+          opt.value = chosen;
+          opt.textContent = chosen;
+          selFont.appendChild(opt);
+        }
+        selFont.value = chosen;
+      }
+
+      function renderStyleFontPickerList(filterText = '') {
+        const listEl = $('styleFontPreviewList');
+        const selFont = $('selEditStyleFont');
+        if (!listEl || !selFont) return;
+        const q = String(filterText || '').trim().toLowerCase();
+        const currentVal = normalizeFontName(selFont.value || 'Comic Neue');
+        const fonts = [...selFont.options].map(o => normalizeFontName(o.value)).filter(Boolean);
+        const filtered = q ? fonts.filter(f => f.toLowerCase().includes(q)) : fonts;
+
+        listEl.innerHTML = '';
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'padding:10px;font-size:11px;color:var(--text-muted);text-align:center;';
+          empty.textContent = 'Sin coincidencias. Puedes escribir el nombre de la fuente de tu PC abajo.';
+          listEl.appendChild(empty);
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        const pillLabels = { pc: 'PC', saved: 'Guardada', web: 'Web' };
+        filtered.forEach(fam => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'font-preview-item' + (fam === currentVal ? ' active' : '');
+          btn.dataset.font = fam;
+
+          const nameCol = document.createElement('span');
+          nameCol.className = 'font-preview-name-col';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'font-preview-name';
+          nameSpan.textContent = fam;
+
+          const origin = getFontOrigin(fam);
+          const pill = document.createElement('span');
+          pill.className = `font-origin-pill ${origin}`;
+          pill.textContent = pillLabels[origin] || 'Local';
+
+          nameCol.appendChild(nameSpan);
+          nameCol.appendChild(pill);
+
+          const sample = document.createElement('span');
+          sample.className = 'font-preview-sample';
+          sample.style.fontFamily = `"${fam}", sans-serif`;
+          sample.textContent = 'AaBbCc ¡Hola!';
+
+          btn.appendChild(nameCol);
+          btn.appendChild(sample);
+
+          btn.addEventListener('click', () => {
+            selFont.value = fam;
+            listEl.querySelectorAll('.font-preview-item.active').forEach(el => el.classList.remove('active'));
+            btn.classList.add('active');
+            updateStyleModalPreview();
+          });
+          frag.appendChild(btn);
+        });
+        listEl.appendChild(frag);
+      }
+
+      function updateStyleModalPreview() {
+        const txt = $('styleLivePreviewText');
+        const meta = $('lblStylePreviewMeta');
+        if (!txt || !$('selEditStyleFont')) return;
+        const fam = normalizeFontName($('selEditStyleFont').value || 'Comic Neue') || 'Comic Neue';
+        const realSize = clamp(Number($('inpEditStyleSize').value) || 28, 4, 240);
+        const previewSize = clamp(realSize, 13, 40);
+        const lh = clamp(Number($('inpEditStyleLH').value) || 1.16, 0.8, 2.5);
+        const align = normalizeAlign($('selEditStyleAlign').value);
+        const bold = $('chkEditStyleBold').checked;
+        const italic = $('chkEditStyleItalic').checked;
+        const upper = $('chkEditStyleUpper').checked;
+        const color = $('inpEditStyleColor').value || '#14141d';
+        const strokeOn = $('chkEditStyleStroke').checked;
+        const strokeColor = $('inpEditStyleStrokeColor').value || '#ffffff';
+        const strokeW = clamp(Number($('inpEditStyleStrokeW').value) || 0, 0, 28);
+
+        txt.style.fontFamily = `"${fam}", sans-serif`;
+        txt.style.fontSize = `${previewSize}px`;
+        txt.style.lineHeight = String(lh);
+        txt.style.textAlign = align;
+        txt.style.fontWeight = bold ? '700' : '400';
+        txt.style.fontStyle = italic ? 'italic' : 'normal';
+        txt.style.textTransform = upper ? 'uppercase' : 'none';
+        txt.style.color = color;
+
+        if (strokeOn && strokeW > 0) {
+          const sw = Math.min(4, Math.max(1, strokeW * 0.45));
+          const offsets = [
+            [-sw, 0], [sw, 0], [0, -sw], [0, sw],
+            [-sw * 0.7, -sw * 0.7], [sw * 0.7, -sw * 0.7], [-sw * 0.7, sw * 0.7], [sw * 0.7, sw * 0.7]
+          ];
+          txt.style.textShadow = offsets.map(([ox, oy]) => `${ox.toFixed(1)}px ${oy.toFixed(1)}px 0 ${strokeColor}`).join(', ');
+        } else {
+          txt.style.textShadow = 'none';
+        }
+        if (meta) meta.textContent = `${fam} · ${realSize}px`;
+      }
+
+      // Live bindings inside #styleModal
+      ['inpEditStyleSize','inpEditStyleLH','selEditStyleAlign','chkEditStyleBold','chkEditStyleItalic','chkEditStyleUpper','inpEditStyleColor','chkEditStyleStroke','inpEditStyleStrokeColor','inpEditStyleStrokeW','selEditStyleFont'].forEach(id => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('input', updateStyleModalPreview);
+        el.addEventListener('change', updateStyleModalPreview);
+      });
+      $('inpSearchStyleFont').addEventListener('input', (e) => renderStyleFontPickerList(e.target.value));
+      $('btnToggleStylePreviewBg').addEventListener('click', () => {
+        state.stylePreviewDarkBg = !state.stylePreviewDarkBg;
+        $('styleLivePreviewWrap').classList.toggle('dark-bg', state.stylePreviewDarkBg);
+        $('btnToggleStylePreviewBg').textContent = state.stylePreviewDarkBg ? 'Fondo claro' : 'Fondo oscuro';
+      });
+      $('btnDetectPcFontsModal').addEventListener('click', () => detectAllPCFonts());
+      $('btnLoadFontFromModal').addEventListener('click', () => $('fileFontInput').click());
+      $('btnAddPcFont').addEventListener('click', () => {
+        const fam = addManualPcFont($('inpAddPcFont').value);
+        if (!fam) return;
+        $('inpAddPcFont').value = '';
+        syncStyleModalFontSelect(fam);
+        renderStyleFontPickerList($('inpSearchStyleFont').value);
+        updateStyleModalPreview();
+        const activeRow = $('styleFontPreviewList').querySelector('.font-preview-item.active');
+        if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+      });
+      $('inpAddPcFont').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); $('btnAddPcFont').click(); }
+      });
 
       $('btnSaveStylePreset').addEventListener('click', () => openStyleEditorModal(null));
       const closeStyleModal = () => { state.editingStyleId = null; $('styleModal').classList.remove('open'); };
@@ -9149,7 +9871,7 @@
           folderId, name, prefix, prefixes,
           mode: $('selEditStyleMode').value || 'bubble',
           fontFamily: $('selEditStyleFont').value || base.fontFamily,
-          fontSize: clamp(Number($('inpEditStyleSize').value) || 28, 8, 200),
+          fontSize: clamp(Number($('inpEditStyleSize').value) || 28, 4, 240),
           lineHeight: clamp(Number($('inpEditStyleLH').value) || 1.16, 0.8, 2.5),
           align: normalizeAlign($('selEditStyleAlign').value),
           bold: $('chkEditStyleBold').checked,
@@ -9320,6 +10042,76 @@
       // Export quality is managed inside the Export modal
       $('inpOffsetX').addEventListener('input', (e) => { const sel = getSelectedLayer(); if (sel) { sel.offsetX = Number(e.target.value) || 0; render(); } });
       $('inpOffsetY').addEventListener('input', (e) => { const sel = getSelectedLayer(); if (sel) { sel.offsetY = Number(e.target.value) || 0; render(); } });
+      function applyManualWidthToSelected(targetW, commitHistory = false, label = 'Cambiar ancho de caja') {
+        const sel = getSelectedTextLayer();
+        if (!sel || sel.perspectiveEnabled) return;
+        const w = clamp(Math.round(targetW), 28, Math.max(2400, state.imgWidth * 2));
+        const vb = getLayerVisualBounds(sel);
+        const ox = sel.offsetX || 0, oy = sel.offsetY || 0;
+        const cx = (vb.x - ox) + vb.w / 2;
+        const cy = (vb.y - oy) + vb.h / 2;
+        if (sel.mode === 'narration') {
+          sel.x = cx - w / 2;
+          sel.w = w;
+          sel.seedX = cx;
+        } else if (sel.mode === 'floating') {
+          const curH = sel.ocrBox ? Math.max(16, sel.ocrBox.h) : Math.max(16, vb.h);
+          const curCy = sel.ocrBox ? (sel.ocrBox.y + sel.ocrBox.h / 2) : cy;
+          sel.ocrBox = { x: cx - w / 2, y: curCy - curH / 2, w, h: curH };
+          sel.seedX = cx;
+          sel.seedY = curCy;
+        } else if (sel.mode === 'bubble') {
+          sel.manualWidth = w;
+        }
+        computeLayerLayout(sel, false);
+        if (commitHistory) pushHistory(label);
+        syncToolbarUI();
+        render();
+      }
+      $('inpLayerBoxW').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        if (isFinite(v) && v >= 28) applyManualWidthToSelected(v, false);
+      });
+      $('inpLayerBoxW').addEventListener('change', (e) => {
+        const v = Number(e.target.value);
+        if (isFinite(v) && v >= 28) applyManualWidthToSelected(v, true, 'Ajustar ancho de caja');
+      });
+      $('btnExpandSingleLine').addEventListener('click', () => {
+        const sel = getSelectedTextLayer();
+        if (!sel || sel.perspectiveEnabled) return;
+        const s = sel.style;
+        const text = (sel.text || '').trim() || '...';
+        const display = s.uppercase ? text.toUpperCase() : text;
+        const fontSize = Math.max(4, s.fontSize || 28);
+        measureCtx.font = buildCanvasFont(s, fontSize);
+        const lines = display.split(/\r?\n/).map(ln => ln.trim()).filter(Boolean);
+        const maxLineW = Math.max(...(lines.length ? lines : [display]).map(ln => measureCtx.measureText(ln).width), 24);
+        const pad = Math.min(s.margin || 12, 18);
+        const targetW = Math.ceil(maxLineW + pad * 2 + 22);
+        const targetH = Math.ceil(Math.max(1, lines.length) * fontSize * (s.lineHeight || 1.16) + pad * 2 + 10);
+        const vb = getLayerVisualBounds(sel);
+        const ox = sel.offsetX || 0, oy = sel.offsetY || 0;
+        const cx = (vb.x - ox) + vb.w / 2;
+        const cy = (vb.y - oy) + vb.h / 2;
+        if (sel.mode === 'floating') {
+          const curH = Math.max(targetH, sel.ocrBox ? sel.ocrBox.h : vb.h);
+          sel.ocrBox = { x: cx - targetW / 2, y: cy - curH / 2, w: targetW, h: curH };
+          sel.seedX = cx; sel.seedY = cy;
+        } else if (sel.mode === 'narration') {
+          sel.w = targetW;
+          sel.h = Math.max(sel.h, targetH);
+          sel.x = cx - targetW / 2;
+          sel.y = cy - sel.h / 2;
+        } else if (sel.mode === 'bubble') {
+          sel.manualWidth = targetW;
+          sel.manualHeight = Math.max(sel.manualHeight || vb.h, targetH);
+        }
+        computeLayerLayout(sel, false);
+        pushHistory('Extender a 1 línea');
+        syncAllUI();
+        render();
+        showToast('Caja extendida para ajustar el texto en 1 línea.', 'success');
+      });
       $('btnNarrationBgToggle').addEventListener('click', () => updateStyleProp('boxBgEnabled', !getEditableStyleTarget().boxBgEnabled, false, 'Fondo caja'));
       $('inpBoxBgColor').addEventListener('input', (e) => updateStyleProp('boxBgColor', e.target.value, false));
       $('btnClearLayers').addEventListener('click', () => { if (!state.layers.length) return; state.layers = []; state.selectedLayerId = null; pushHistory('Limpiar capas'); syncAllUI(); render(); });
@@ -9359,7 +10151,15 @@
           } catch (_) {}
         }
         if (okCount > 0) {
-          if (lastLoaded) updateStyleProp('fontFamily', lastLoaded, false, `Fuente ${lastLoaded}`);
+          if (lastLoaded) {
+            if ($('styleModal') && $('styleModal').classList.contains('open')) {
+              syncStyleModalFontSelect(lastLoaded);
+              renderStyleFontPickerList($('inpSearchStyleFont').value);
+              updateStyleModalPreview();
+            } else {
+              updateStyleProp('fontFamily', lastLoaded, false, `Fuente ${lastLoaded}`);
+            }
+          }
           showToast(`${okCount} fuente(s) cargadas y guardadas permanentemente.`, 'success');
         } else {
           showToast('No se pudo cargar ninguna fuente.', 'error');
@@ -9858,7 +10658,7 @@
         } else if (actionId === 'fontInc' || actionId === 'fontDec') {
           const delta = (actionId === 'fontInc' ? 1 : -1) * (typerConfig.fontStep || 2);
           const curS = getEditableStyleTarget();
-          const nextSize = clamp((Number(curS.fontSize) || 28) + delta, 8, 160);
+          const nextSize = clamp((Number(curS.fontSize) || 28) + delta, 4, 240);
           updateStyleProp('autoFit', false);
           updateStyleProp('fontSize', nextSize, false, `Tamaño ${nextSize}pt`);
         } else if (actionId === 'toggleMultiBubble') {
@@ -10297,6 +11097,7 @@
       initWatermarkLibrary();
       renderFxPatternsUI();
       renderFxAslGrid();
+      initPcFontsOnStartup();
       loadSavedFontsFromIndexedDB();
       if (window.lucide) window.lucide.createIcons();
       const startApp = () => {
