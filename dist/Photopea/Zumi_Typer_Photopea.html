@@ -312,21 +312,46 @@
     .rail-sep { width: 20px; height: 1px; background: var(--border); margin: 4px 0; }
     .rail-spacer { flex: 1; }
 
-    /* Capishot overlapping foreground/stroke color swatches */
+    /* Clean single text color swatch in left rail & inline stroke color swatch in top bar */
     .swatch-stack {
-      position: relative; width: 28px; height: 28px; margin: 4px 0 6px;
+      position: relative; width: 24px; height: 24px; margin: 4px 0 6px;
+      display: flex; align-items: center; justify-content: center;
     }
     .swatch-box {
-      position: absolute; width: 17px; height: 17px; border-radius: 3px;
-      border: 1.5px solid #3c3c48; cursor: pointer;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+      position: relative; width: 20px; height: 20px; border-radius: 4px;
+      border: 1.5px solid #d6d6e0; cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
     }
-    .swatch-box.fg { top: 0; left: 0; z-index: 2; background: #15151d; border-color: #d6d6e0; }
-    .swatch-box.bg { bottom: 0; right: 0; z-index: 1; background: #ffffff; }
-    .swatch-box input[type="color"] {
+    .swatch-box.fg { background: #15151d; }
+    .swatch-box input[type="color"],
+    .top-color-swatch input[type="color"] {
       position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%;
       cursor: pointer; border: none; padding: 0;
     }
+    .top-color-swatch {
+      position: relative; width: 22px; height: 22px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: #ffffff;
+      cursor: pointer; flex-shrink: 0; overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35);
+      transition: border-color 0.12s ease, transform 0.1s ease;
+    }
+    .top-color-swatch:hover { border-color: var(--accent); }
+    .opt-partial-active {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 1px rgba(139, 108, 232, 0.45);
+    }
+    .slider-num-wrap {
+      display: inline-flex; align-items: center; gap: 2px;
+    }
+    .slider-num-input {
+      width: 46px !important; height: 20px !important; padding: 0 4px !important;
+      font-size: 11px !important; text-align: right;
+      background: #16161b; border: 1px solid var(--border); border-radius: 3px;
+      color: var(--text-main); font-variant-numeric: tabular-nums;
+    }
+    .slider-num-input:focus { border-color: var(--accent); outline: none; }
+    .slider-num-unit { font-size: 10px; color: var(--text-dim); user-select: none; }
 
     /* ============================================================
        DOCKABLE / FLOATING / COLLAPSIBLE PANELS
@@ -2131,7 +2156,11 @@
             <button class="btn btn-icon" id="btnAlignRight" data-align="right" title="Derecha"><i data-lucide="align-right" width="12" height="12"></i></button>
           </div>
           <span class="opt-label" title="Interlineado" style="margin-left:3px;">↕</span>
-          <input type="number" id="inpLineHeight" min="0.8" max="2.5" step="0.05" value="1.18" style="width: 64px;" title="Interlineado">
+          <input type="number" id="inpLineHeight" min="0.8" max="2.5" step="0.05" value="1.18" style="width: 56px;" title="Interlineado">
+          <span class="opt-label" title="Separación de letras (Tracking)" style="margin-left:3px;">AV</span>
+          <input type="number" id="inpLetterSpacing" min="-10" max="40" step="0.5" value="0" style="width: 52px;" title="Separación de letras / Tracking (px)">
+          <span class="opt-label" title="Desplazamiento vertical (Baseline)" style="margin-left:3px;">A↕</span>
+          <input type="number" id="inpBaselineShift" min="-60" max="60" step="1" value="0" style="width: 50px;" title="Desplazamiento vertical / Baseline (px)">
         </div>
 
         <div class="opt-seg">
@@ -2141,6 +2170,9 @@
         <div class="opt-seg">
           <button class="btn" id="btnStrokeToggle" title="Activar/desactivar trazo">Trazo</button>
           <input type="number" id="inpStrokeWidth" min="0" max="28" value="4" style="width: 44px;" title="Grosor trazo (px)">
+          <label class="top-color-swatch" id="swatchStrokeBg" title="Color de trazo">
+            <input type="color" id="inpStrokeColor" value="#ffffff">
+          </label>
         </div>
 
         <div class="opt-seg">
@@ -2309,13 +2341,10 @@
 
         <div class="rail-spacer"></div>
 
-        <!-- Overlapping Text / Stroke Swatches (Photoshop / Capishot style) -->
-        <div class="swatch-stack" title="Color de texto (frente) y Color de trazo (fondo)">
+        <!-- Text Color Swatch -->
+        <div class="swatch-stack">
           <label class="swatch-box fg" id="swatchTextFg" title="Color de texto">
             <input type="color" id="inpTextColor" value="#15151d">
-          </label>
-          <label class="swatch-box bg" id="swatchStrokeBg" title="Color de trazo">
-            <input type="color" id="inpStrokeColor" value="#ffffff">
           </label>
         </div>
 
@@ -2665,17 +2694,17 @@
                 <option value="shellUp">Caparazón superior</option>
               </select>
               <div class="prop-field">
-                <label for="rngWarpBend">Curvatura <span id="lblWarpBend">0%</span></label>
-                <input type="range" id="rngWarpBend" min="-100" max="100" value="0">
+                <label for="rngWarpBend"><span>Curvatura</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpWarpBend" min="-100" max="100" step="1" value="0" title="Escribir curvatura (-100 a 100%)"><span class="slider-num-unit">%</span></span></label>
+                <input type="range" id="rngWarpBend" min="-100" max="100" value="0" title="Doble clic para restablecer a 0%">
               </div>
               <div class="prop-grid">
                 <div class="prop-field">
-                  <label for="rngWarpDistH">Dist. H <span id="lblWarpDistH">0%</span></label>
-                  <input type="range" id="rngWarpDistH" min="-100" max="100" value="0">
+                  <label for="rngWarpDistH"><span>Dist. H</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpWarpDistH" min="-100" max="100" step="1" value="0" title="Escribir distorsión H"><span class="slider-num-unit">%</span></span></label>
+                  <input type="range" id="rngWarpDistH" min="-100" max="100" value="0" title="Doble clic para restablecer a 0%">
                 </div>
                 <div class="prop-field">
-                  <label for="rngWarpDistV">Dist. V <span id="lblWarpDistV">0%</span></label>
-                  <input type="range" id="rngWarpDistV" min="-100" max="100" value="0">
+                  <label for="rngWarpDistV"><span>Dist. V</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpWarpDistV" min="-100" max="100" step="1" value="0" title="Escribir distorsión V"><span class="slider-num-unit">%</span></span></label>
+                  <input type="range" id="rngWarpDistV" min="-100" max="100" value="0" title="Doble clic para restablecer a 0%">
                 </div>
               </div>
             </div>
@@ -2686,25 +2715,25 @@
                 <button class="btn btn-ghost btn-xs" id="btnResetTransform">Reset</button>
               </div>
               <div class="prop-field">
-                <label for="rngRotation">Rotación <span id="lblRotation">0°</span></label>
-                <input type="range" id="rngRotation" min="-180" max="180" value="0">
+                <label for="rngRotation"><span>Rotación</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpRotation" min="-180" max="180" step="1" value="0" title="Escribir rotación (-180 a 180°)"><span class="slider-num-unit">°</span></span></label>
+                <input type="range" id="rngRotation" min="-180" max="180" value="0" title="Doble clic para restablecer a 0°">
               </div>
               <div class="prop-grid">
                 <div class="prop-field">
-                  <label for="rngSkewX">Sesgo X <span id="lblSkewX">0°</span></label>
-                  <input type="range" id="rngSkewX" min="-45" max="45" value="0">
+                  <label for="rngSkewX"><span>Sesgo X</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpSkewX" min="-45" max="45" step="1" value="0" title="Escribir sesgo X (-45 a 45°)"><span class="slider-num-unit">°</span></span></label>
+                  <input type="range" id="rngSkewX" min="-45" max="45" value="0" title="Doble clic para restablecer a 0°">
                 </div>
                 <div class="prop-field">
-                  <label for="rngSkewY">Sesgo Y <span id="lblSkewY">0°</span></label>
-                  <input type="range" id="rngSkewY" min="-45" max="45" value="0">
+                  <label for="rngSkewY"><span>Sesgo Y</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpSkewY" min="-45" max="45" step="1" value="0" title="Escribir sesgo Y (-45 a 45°)"><span class="slider-num-unit">°</span></span></label>
+                  <input type="range" id="rngSkewY" min="-45" max="45" value="0" title="Doble clic para restablecer a 0°">
                 </div>
                 <div class="prop-field">
-                  <label for="rngScaleX">Escala X <span id="lblScaleX">100%</span></label>
-                  <input type="range" id="rngScaleX" min="35" max="200" value="100">
+                  <label for="rngScaleX"><span>Escala X</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpScaleX" min="35" max="200" step="1" value="100" title="Escribir escala X (35 a 200%)"><span class="slider-num-unit">%</span></span></label>
+                  <input type="range" id="rngScaleX" min="35" max="200" value="100" title="Doble clic para restablecer a 100%">
                 </div>
                 <div class="prop-field">
-                  <label for="rngScaleY">Escala Y <span id="lblScaleY">100%</span></label>
-                  <input type="range" id="rngScaleY" min="35" max="200" value="100">
+                  <label for="rngScaleY"><span>Escala Y</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpScaleY" min="35" max="200" step="1" value="100" title="Escribir escala Y (35 a 200%)"><span class="slider-num-unit">%</span></span></label>
+                  <input type="range" id="rngScaleY" min="35" max="200" value="100" title="Doble clic para restablecer a 100%">
                 </div>
               </div>
 
@@ -3522,7 +3551,7 @@
       const BASE_TOOL_STYLE = {
         id: '_base_tool', folderId: '', name: 'Base', prefix: '', prefixes: [], dot: '#a882ff',
         mode: 'bubble', fontFamily: 'Comic Neue', fontSize: 28, bold: false, italic: false, uppercase: false,
-        align: 'center', lineHeight: 1.16, shapeBias: 'balanced', color: '#14141d',
+        align: 'center', lineHeight: 1.16, letterSpacing: 0, baselineShift: 0, shapeBias: 'balanced', color: '#14141d',
         strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 4, margin: 12, autoFit: true,
         boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
       };
@@ -3618,9 +3647,8 @@
       function resolveStyleWithTopLocks(baseStyle) {
         const merged = cloneStyle(baseStyle || state.toolStyle);
         const locks = state.lockedTopProps || {};
-        for (const [k, v] of Object.entries(locks)) {
-          if (v !== undefined) merged[k] = v;
-        }
+        // Only explicit AA (uppercase) sticky lock may apply; folder style properties (fontSize, fontFamily, colors, etc.) ALWAYS take priority!
+        if (locks.uppercase !== undefined) merged.uppercase = !!locks.uppercase;
         merged.align = normalizeAlign(merged.align);
         return merged;
       }
@@ -3634,7 +3662,7 @@
         if (fromLegacy && raw.font && (!raw.fontFamily || raw.fontFamily === 'Comic Neue')) fontFamily = String(raw.font);
         let fontSize = Number(raw.fontSize ?? raw.size ?? 28);
         if (fromLegacy && raw.size !== undefined && (raw.fontSize === undefined || raw.fontSize === 28)) fontSize = Number(raw.size) || fontSize;
-        if (!isFinite(fontSize) || fontSize < 8) fontSize = 28;
+        if (!isFinite(fontSize) || fontSize < 4) fontSize = 28;
         let lineHeight = Number(raw.lineHeight ?? 1.16);
         if (fromLegacy && raw.leading !== undefined && (raw.lineHeight === undefined || raw.lineHeight === 1.16)) {
           const ld = Number(raw.leading);
@@ -3666,6 +3694,8 @@
           fontFamily,
           fontSize,
           lineHeight,
+          letterSpacing: isFinite(Number(raw.letterSpacing)) ? clamp(Number(raw.letterSpacing), -10, 40) : 0,
+          baselineShift: isFinite(Number(raw.baselineShift)) ? clamp(Number(raw.baselineShift), -60, 60) : 0,
           bold: !!bold,
           italic: !!italic,
           uppercase,
@@ -3764,6 +3794,8 @@
         draggingRotation: null,
         draggingBoxDraft: null,
         editingLayerId: null,
+        textSelection: null,
+        inlineLivePreview: false,
         topFloatingZ: 60,
         lastPngEstimateBytes: 0
       };
@@ -5574,6 +5606,321 @@
         return g;
       }
 
+      // ============================================================
+      // PER-CHARACTER / PARTIAL-SELECTION RICH TEXT SPANS ENGINE
+      // ============================================================
+      const RICH_SPAN_PROPS = new Set(['fontSize', 'bold', 'italic', 'color', 'fontFamily', 'letterSpacing', 'baselineShift']);
+
+      function measureStringWithTracking(targetCtx, str, tracking) {
+        if (!str) return 0;
+        const tr = Number(tracking) || 0;
+        if (Math.abs(tr) < 0.01) return targetCtx.measureText(str).width;
+        let w = 0;
+        for (let i = 0; i < str.length; i++) {
+          w += targetCtx.measureText(str[i]).width;
+          if (i < str.length - 1) w += tr;
+        }
+        return Math.max(0, w);
+      }
+
+      function drawStringWithTracking(targetCtx, str, x, y, tracking, isStroke) {
+        if (!str) return 0;
+        const tr = Number(tracking) || 0;
+        if (Math.abs(tr) < 0.01) {
+          if (isStroke) targetCtx.strokeText(str, x, y);
+          else targetCtx.fillText(str, x, y);
+          return targetCtx.measureText(str).width;
+        }
+        let cx = x;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (isStroke) targetCtx.strokeText(ch, cx, y);
+          else targetCtx.fillText(ch, cx, y);
+          cx += targetCtx.measureText(ch).width + (i < str.length - 1 ? tr : 0);
+        }
+        return cx - x;
+      }
+
+      function normalizeRichSpans(spans, textLen) {
+        if (!Array.isArray(spans) || !spans.length || textLen <= 0) return [];
+        const points = new Set([0, textLen]);
+        const valid = [];
+        for (const sp of spans) {
+          if (!sp) continue;
+          const s = clamp(Math.floor(Number(sp.start) || 0), 0, textLen);
+          const e = clamp(Math.floor(Number(sp.end) || 0), 0, textLen);
+          if (e <= s) continue;
+          const props = {};
+          let hasAny = false;
+          for (const k of RICH_SPAN_PROPS) {
+            if (sp[k] !== undefined && sp[k] !== null) { props[k] = sp[k]; hasAny = true; }
+          }
+          if (!hasAny) continue;
+          points.add(s); points.add(e);
+          valid.push({ start: s, end: e, props });
+        }
+        if (!valid.length) return [];
+        const sortedPts = Array.from(points).sort((a, b) => a - b);
+        const merged = [];
+        for (let i = 0; i < sortedPts.length - 1; i++) {
+          const a = sortedPts[i], b = sortedPts[i + 1];
+          if (b <= a) continue;
+          const acc = {};
+          let hasAny = false;
+          for (const sp of valid) {
+            if (sp.start <= a && sp.end >= b) {
+              Object.assign(acc, sp.props);
+              hasAny = true;
+            }
+          }
+          if (!hasAny) continue;
+          const prev = merged[merged.length - 1];
+          const sameAsPrev = prev && prev.end === a && Object.keys(acc).length === Object.keys(prev).length - 2
+            && Object.keys(acc).every(k => prev[k] === acc[k]);
+          if (sameAsPrev) prev.end = b;
+          else merged.push({ start: a, end: b, ...acc });
+        }
+        return merged;
+      }
+
+      function applyRichSpanProp(layer, start, end, prop, value) {
+        if (!layer || !RICH_SPAN_PROPS.has(prop)) return false;
+        const textLen = (layer.text || '').length;
+        const s = clamp(Math.floor(start), 0, textLen);
+        const e = clamp(Math.floor(end), 0, textLen);
+        if (e <= s) return false;
+        const existing = Array.isArray(layer.richSpans) ? layer.richSpans.map(sp => ({ ...sp })) : [];
+        existing.push({ start: s, end: e, [prop]: value });
+        layer.richSpans = normalizeRichSpans(existing, textLen);
+        return true;
+      }
+
+      function clearRichSpanProp(layer, prop) {
+        if (!layer || !Array.isArray(layer.richSpans) || !layer.richSpans.length) return;
+        const next = layer.richSpans.map(sp => {
+          const copy = { ...sp };
+          delete copy[prop];
+          return copy;
+        });
+        layer.richSpans = normalizeRichSpans(next, (layer.text || '').length);
+      }
+
+      function getRichStyleAtChar(layer, charIdx, baseFontSize) {
+        const s = layer.style;
+        let out = {
+          fontSize: baseFontSize,
+          bold: !!s.bold,
+          italic: !!s.italic,
+          color: null,
+          fontFamily: s.fontFamily,
+          letterSpacing: Number(s.letterSpacing) || 0,
+          baselineShift: Number(s.baselineShift) || 0
+        };
+        if (Array.isArray(layer.richSpans)) {
+          for (const sp of layer.richSpans) {
+            if (charIdx >= sp.start && charIdx < sp.end) {
+              if (sp.fontSize !== undefined) out.fontSize = clamp(Number(sp.fontSize) || baseFontSize, 4, 240);
+              if (sp.bold !== undefined) out.bold = !!sp.bold;
+              if (sp.italic !== undefined) out.italic = !!sp.italic;
+              if (sp.color !== undefined) out.color = sp.color;
+              if (sp.fontFamily !== undefined) out.fontFamily = sp.fontFamily;
+              if (sp.letterSpacing !== undefined) out.letterSpacing = clamp(Number(sp.letterSpacing) || 0, -10, 40);
+              if (sp.baselineShift !== undefined) out.baselineShift = clamp(Number(sp.baselineShift) || 0, -60, 60);
+            }
+          }
+        }
+        return out;
+      }
+
+      function layerNeedsRichRuns(layer) {
+        if (!layer) return false;
+        if (Array.isArray(layer.richSpans) && layer.richSpans.length > 0) return true;
+        const s = layer.style || {};
+        return Math.abs(Number(s.letterSpacing) || 0) >= 0.01 || Math.abs(Number(s.baselineShift) || 0) >= 0.01;
+      }
+
+      function buildRunCanvasFont(baseStyle, run) {
+        return buildCanvasFont({
+          ...baseStyle,
+          bold: run.bold,
+          italic: run.italic,
+          fontFamily: run.fontFamily || baseStyle.fontFamily
+        }, run.fontSize);
+      }
+
+      function applyRichRunsToLayout(layer, layout) {
+        if (!layer || !layout || !Array.isArray(layout.lines) || !layout.lines.length) return;
+        if (!layerNeedsRichRuns(layer)) return;
+        const s = layer.style;
+        const align = normalizeAlign(layout.align || s.align);
+        const rawText = (layer.text || '').trim() || '...';
+        const displayFull = s.uppercase ? rawText.toUpperCase() : rawText;
+        const baseFs = layout.fontSize;
+
+        // Map each character of each wrapped line back to its index in rawText
+        let cursor = 0;
+        let lastMatchedIdx = 0;
+        let minInkY = Infinity, maxInkY = -Infinity, minInkX = Infinity, maxInkX = -Infinity;
+        const lineMeta = [];
+
+        for (let li = 0; li < layout.lines.length; li++) {
+          const line = layout.lines[li];
+          const str = line.text || '';
+          const runs = [];
+          let totalW = 0;
+          let maxAsc = baseFs * 0.72;
+          let maxDesc = baseFs * 0.18;
+          let maxFs = baseFs;
+
+          for (let ci = 0; ci < str.length; ci++) {
+            const ch = str[ci];
+            let srcIdx = lastMatchedIdx;
+            if (ch === '-' && ci === str.length - 1 && (cursor >= displayFull.length || displayFull[cursor] !== '-')) {
+              // Auto-inserted hyphen inherits style of preceding char
+              srcIdx = lastMatchedIdx;
+            } else {
+              // Skip whitespace/newlines in displayFull when matching next non-space char
+              let probe = cursor;
+              while (probe < displayFull.length && displayFull[probe] !== ch && /\s/.test(displayFull[probe])) probe++;
+              if (probe < displayFull.length && displayFull[probe] === ch) {
+                srcIdx = probe;
+                lastMatchedIdx = probe;
+                cursor = probe + 1;
+              } else {
+                srcIdx = lastMatchedIdx;
+              }
+            }
+            const rStyle = getRichStyleAtChar(layer, srcIdx, baseFs);
+            const prev = runs[runs.length - 1];
+            if (prev && prev.fontSize === rStyle.fontSize && prev.bold === rStyle.bold && prev.italic === rStyle.italic
+                && prev.color === rStyle.color && prev.fontFamily === rStyle.fontFamily
+                && prev.letterSpacing === rStyle.letterSpacing && prev.baselineShift === rStyle.baselineShift) {
+              prev.text += ch;
+            } else {
+              runs.push({ text: ch, ...rStyle, width: 0 });
+            }
+          }
+
+          measureCtx.textBaseline = 'alphabetic';
+          measureCtx.textAlign = 'left';
+          for (let ri = 0; ri < runs.length; ri++) {
+            const r = runs[ri];
+            measureCtx.font = buildRunCanvasFont(s, r);
+            const m = measureCtx.measureText(r.text || ' ');
+            const tr = Number(r.letterSpacing) || 0;
+            // Add trailing inter-run tracking when another run follows on the same line
+            r.width = measureStringWithTracking(measureCtx, r.text, tr) + (ri < runs.length - 1 ? tr : 0);
+            totalW += r.width;
+            const shift = Number(r.baselineShift) || 0;
+            const asc = (m.actualBoundingBoxAscent || r.fontSize * 0.72) + Math.max(0, shift);
+            const desc = (m.actualBoundingBoxDescent || r.fontSize * 0.18) + Math.max(0, -shift);
+            if (asc > maxAsc) maxAsc = asc;
+            if (desc > maxDesc) maxDesc = desc;
+            if (r.fontSize > maxFs) maxFs = r.fontSize;
+          }
+          line.runs = runs;
+          line.width = totalW;
+          lineMeta.push({ line, maxAsc, maxDesc, maxFs });
+        }
+
+        // Re-space baselines vertically when individual runs are taller than baseFs
+        const origCenterY = (layout.lines[0].baselineY + layout.lines[layout.lines.length - 1].baselineY) / 2;
+        const lhMult = Math.max(0.8, Number(s.lineHeight) || 1.16);
+        let curBaseY = layout.lines[0].baselineY;
+        for (let i = 0; i < lineMeta.length; i++) {
+          if (i > 0) {
+            const gapFs = Math.max(lineMeta[i - 1].maxFs, lineMeta[i].maxFs);
+            curBaseY += gapFs * lhMult;
+          }
+          lineMeta[i].line.baselineY = curBaseY;
+        }
+        const newCenterY = (lineMeta[0].line.baselineY + lineMeta[lineMeta.length - 1].line.baselineY) / 2;
+        const shiftY = origCenterY - newCenterY;
+        for (const lm of lineMeta) {
+          lm.line.baselineY += shiftY;
+          const startX = align === 'center' ? lm.line.x - lm.line.width / 2
+            : align === 'right' ? lm.line.x - lm.line.width : lm.line.x;
+          if (lm.line.baselineY - lm.maxAsc < minInkY) minInkY = lm.line.baselineY - lm.maxAsc;
+          if (lm.line.baselineY + lm.maxDesc > maxInkY) maxInkY = lm.line.baselineY + lm.maxDesc;
+          if (startX < minInkX) minInkX = startX;
+          if (startX + lm.line.width > maxInkX) maxInkX = startX + lm.line.width;
+        }
+        if (isFinite(minInkX) && isFinite(minInkY)) {
+          layout.bbox = {
+            x: minInkX - 8,
+            y: minInkY - 8,
+            w: Math.max(24, (maxInkX - minInkX) + 16),
+            h: Math.max(20, (maxInkY - minInkY) + 16)
+          };
+        }
+      }
+
+      function drawLayoutLinesToCtx(targetCtx, layout, s, align, ox, oy, defaultFillStyle, patFill) {
+        const fx = s.fx || makeDefaultFx();
+        targetCtx.textBaseline = 'alphabetic';
+        targetCtx.lineJoin = 'round';
+        targetCtx.miterLimit = 2;
+
+        for (const line of layout.lines) {
+          const lx = line.x + ox, ly = line.baselineY + oy;
+          if (!line.runs || !line.runs.length) {
+            targetCtx.font = buildCanvasFont(s, layout.fontSize);
+            targetCtx.textAlign = align;
+            if (s.strokeEnabled && s.strokeWidth > 0) {
+              targetCtx.strokeStyle = s.strokeColor;
+              targetCtx.lineWidth = s.strokeWidth * 2;
+              targetCtx.strokeText(line.text, lx, ly);
+            }
+            targetCtx.fillStyle = defaultFillStyle;
+            targetCtx.fillText(line.text, lx, ly);
+            if (patFill) {
+              targetCtx.save();
+              targetCtx.globalAlpha = clamp((Number(fx.patternOpacity) || 65) / 100, 0.05, 1);
+              if (fx.patternBlend && fx.patternBlend !== 'source-over') targetCtx.globalCompositeOperation = fx.patternBlend;
+              targetCtx.fillStyle = patFill;
+              targetCtx.fillText(line.text, lx, ly);
+              targetCtx.restore();
+            }
+            continue;
+          }
+
+          // Rich per-character / per-selection runs along shared baseline
+          const startX = align === 'center' ? lx - line.width / 2
+            : align === 'right' ? lx - line.width : lx;
+          targetCtx.textAlign = 'left';
+
+          // Pass 1: stroke for all runs first so stroke never overlaps adjacent letter fill
+          if (s.strokeEnabled && s.strokeWidth > 0) {
+            let curX = startX;
+            targetCtx.strokeStyle = s.strokeColor;
+            targetCtx.lineWidth = s.strokeWidth * 2;
+            for (const run of line.runs) {
+              targetCtx.font = buildRunCanvasFont(s, run);
+              const ry = ly - (Number(run.baselineShift) || 0);
+              drawStringWithTracking(targetCtx, run.text, curX, ry, run.letterSpacing || 0, true);
+              curX += run.width;
+            }
+          }
+          // Pass 2: fill (and optional pattern overlay)
+          let curX = startX;
+          for (const run of line.runs) {
+            targetCtx.font = buildRunCanvasFont(s, run);
+            targetCtx.fillStyle = run.color || defaultFillStyle;
+            const ry = ly - (Number(run.baselineShift) || 0);
+            drawStringWithTracking(targetCtx, run.text, curX, ry, run.letterSpacing || 0, false);
+            if (patFill) {
+              targetCtx.save();
+              targetCtx.globalAlpha = clamp((Number(fx.patternOpacity) || 65) / 100, 0.05, 1);
+              if (fx.patternBlend && fx.patternBlend !== 'source-over') targetCtx.globalCompositeOperation = fx.patternBlend;
+              targetCtx.fillStyle = patFill;
+              drawStringWithTracking(targetCtx, run.text, curX, ry, run.letterSpacing || 0, false);
+              targetCtx.restore();
+            }
+            curX += run.width;
+          }
+        }
+      }
+
       function renderRawTextSprite(layer, oversample = 2) {
         const s = layer.style, layout = layer.layout;
         const align = normalizeAlign(layout.align || s.align);
@@ -5585,26 +5932,9 @@
         const g = c.getContext('2d'); g.scale(oversample, oversample);
         const ox = -layout.bbox.x + strokePad, oy = -layout.bbox.y + strokePad;
 
-        g.font = buildCanvasFont(s, layout.fontSize);
-        g.textAlign = align; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.miterLimit = 2;
         const fillStyle = createTextFillStyle(g, s, strokePad, strokePad, layout.bbox.w, layout.bbox.h);
-
         const patFill = createPatternOverlayFill(g, s.fx);
-        for (const line of layout.lines) {
-          const lx = line.x + ox, ly = line.baselineY + oy;
-          if (s.strokeEnabled && s.strokeWidth > 0) {
-            g.strokeStyle = s.strokeColor; g.lineWidth = s.strokeWidth * 2; g.strokeText(line.text, lx, ly);
-          }
-          g.fillStyle = fillStyle; g.fillText(line.text, lx, ly);
-          if (patFill) {
-            g.save();
-            g.globalAlpha = clamp((Number(s.fx.patternOpacity) || 65) / 100, 0.05, 1);
-            if (s.fx.patternBlend && s.fx.patternBlend !== 'source-over') g.globalCompositeOperation = s.fx.patternBlend;
-            g.fillStyle = patFill;
-            g.fillText(line.text, lx, ly);
-            g.restore();
-          }
-        }
+        drawLayoutLinesToCtx(g, layout, s, align, ox, oy, fillStyle, patFill);
         return { canvas: c, logicalW: srcW, logicalH: srcH, ox, oy, oversample };
       }
 
@@ -5732,8 +6062,8 @@
           }
           if (layer.manualWidth && layer.manualWidth >= 24) {
             const gb = layer.geometry.bounds;
-            const cx = gb.x + gb.w / 2;
-            const cy = gb.y + gb.h / 2;
+            const cx = Number.isFinite(layer.geometry.coreCenterX) ? layer.geometry.coreCenterX : (gb.x + gb.w / 2);
+            const cy = Number.isFinite(layer.geometry.coreCenterY) ? layer.geometry.coreCenterY : (gb.y + gb.h / 2);
             const mw = Math.max(24, layer.manualWidth);
             const mh = Math.max(16, layer.manualHeight || gb.h);
             const mbox = { x: cx - mw / 2, y: cy - mh / 2, w: mw, h: mh };
@@ -5748,6 +6078,7 @@
             } else {
               layer.layout = wrapIntoRect(text, s, mbox, Math.max(4, s.fontSize));
             }
+            applyRichRunsToLayout(layer, layer.layout);
             layer.x = mbox.x; layer.y = mbox.y; layer.w = mbox.w; layer.h = mbox.h;
             rebuildLayerRenderCache(layer);
             return;
@@ -5824,8 +6155,12 @@
           layer.x = fitBox.x; layer.y = fitBox.y; layer.w = fitBox.w; layer.h = fitBox.h;
         } else {
           layer.layout = layoutFloatingText(text, s, layer.seedX, layer.seedY, s.fontSize);
+          applyRichRunsToLayout(layer, layer.layout);
           layer.x = layer.layout.bbox.x; layer.y = layer.layout.bbox.y;
           layer.w = layer.layout.bbox.w; layer.h = layer.layout.bbox.h;
+        }
+        if (layer.layout && layerNeedsRichRuns(layer) && !layer.layout.lines.some(ln => ln.runs)) {
+          applyRichRunsToLayout(layer, layer.layout);
         }
         rebuildLayerRenderCache(layer);
       }
@@ -6123,7 +6458,7 @@
 
       function drawLayerOnContext(targetCtx, layer) {
         if (!layer.visible) return;
-        if (targetCtx === ctx && state.editingLayerId === layer.id) return;
+        if (targetCtx === ctx && state.editingLayerId === layer.id && !state.inlineLivePreview) return;
         if (isWatermarkLayer(layer)) { drawWatermarkLayerOnContext(targetCtx, layer); return; }
         if (!layer.layout) return;
         if (!layer.renderCache) rebuildLayerRenderCache(layer);
@@ -6150,32 +6485,10 @@
           const e = q[0].x + ox, f = q[0].y + oy;
           const align = normalizeAlign(layout.align || s.align);
           targetCtx.transform(a, b, c, d, e, f);
-          targetCtx.font = buildCanvasFont(s, layout.fontSize);
-          targetCtx.textAlign = align;
-          targetCtx.textBaseline = 'alphabetic';
-          targetCtx.lineJoin = 'round';
-          targetCtx.miterLimit = 2;
           const fillStyle = createTextFillStyle(targetCtx, s, 0, 0, bw, bh);
           const patFill = createPatternOverlayFill(targetCtx, fx);
           drawSpriteWithFx(targetCtx, () => {
-            for (const line of layout.lines) {
-              const lx = line.x - layout.bbox.x, ly = line.baselineY - layout.bbox.y;
-              if (s.strokeEnabled && s.strokeWidth > 0) {
-                targetCtx.strokeStyle = s.strokeColor;
-                targetCtx.lineWidth = s.strokeWidth * 2;
-                targetCtx.strokeText(line.text, lx, ly);
-              }
-              targetCtx.fillStyle = fillStyle;
-              targetCtx.fillText(line.text, lx, ly);
-              if (patFill) {
-                targetCtx.save();
-                targetCtx.globalAlpha = clamp((Number(fx.patternOpacity) || 65) / 100, 0.05, 1);
-                if (fx.patternBlend && fx.patternBlend !== 'source-over') targetCtx.globalCompositeOperation = fx.patternBlend;
-                targetCtx.fillStyle = patFill;
-                targetCtx.fillText(line.text, lx, ly);
-                targetCtx.restore();
-              }
-            }
+            drawLayoutLinesToCtx(targetCtx, layout, s, align, -layout.bbox.x, -layout.bbox.y, fillStyle, patFill);
           }, fx);
           targetCtx.restore();
           return;
@@ -6856,6 +7169,7 @@
           x: l.x, y: l.y, w: l.w, h: l.h, offsetX: l.offsetX, offsetY: l.offsetY,
           visible: l.visible, locked: l.locked, perspectiveEnabled: !!l.perspectiveEnabled,
           quad: l.quad ? l.quad.map(p => ({ ...p })) : null,
+          richSpans: Array.isArray(l.richSpans) && l.richSpans.length ? l.richSpans.map(sp => ({ ...sp })) : [],
           transform: makeDefaultTransform(l.transform || {}), style: cloneStyle(l.style)
         }));
       }
@@ -7947,13 +8261,29 @@
           $('lblTopFontName').textContent = s.fontFamily;
           $('lblTopFontName').style.fontFamily = `"${String(s.fontFamily || 'Comic Neue').replace(/"/g, '')}", sans-serif`;
         }
-        $('btnBold').classList.toggle('active', !!s.bold);
-        $('btnItalic').classList.toggle('active', !!s.italic);
+        const isPartial = sel && hasActivePartialTextSelection(sel);
+        const partialStyle = isPartial ? getRichStyleAtChar(sel, state.textSelection.start, (sel.layout ? sel.layout.fontSize : s.fontSize)) : null;
+        $('btnBold').classList.toggle('active', partialStyle ? !!partialStyle.bold : !!s.bold);
+        $('btnItalic').classList.toggle('active', partialStyle ? !!partialStyle.italic : !!s.italic);
         $('btnUpper').classList.toggle('active', !!s.uppercase);
-        $('inpFontSize').value = Math.round(s.fontSize);
+        $('inpFontSize').value = Math.round(partialStyle ? partialStyle.fontSize : s.fontSize);
+        $('inpFontSize').classList.toggle('opt-partial-active', !!isPartial);
+        $('inpFontSize').setAttribute('data-tip', isPartial ? 'Tamaño de la selección (px)' : 'Tamaño (px)');
         $('btnAutoFit').classList.toggle('active', !!s.autoFit);
         const curAlign = normalizeAlign(s.align); ['left', 'center', 'right'].forEach(al => $(al === 'left' ? 'btnAlignLeft' : al === 'center' ? 'btnAlignCenter' : 'btnAlignRight').classList.toggle('active', curAlign === al));
         $('inpLineHeight').value = Number(s.lineHeight).toFixed(2);
+        if ($('inpLetterSpacing')) {
+          const dispTrack = partialStyle ? partialStyle.letterSpacing : (Number(s.letterSpacing) || 0);
+          if (document.activeElement !== $('inpLetterSpacing')) $('inpLetterSpacing').value = Number(dispTrack.toFixed(1));
+          $('inpLetterSpacing').classList.toggle('opt-partial-active', !!isPartial);
+          $('inpLetterSpacing').setAttribute('data-tip', isPartial ? 'Separación de letras de la selección (px)' : 'Separación de letras / Tracking (px)');
+        }
+        if ($('inpBaselineShift')) {
+          const dispShift = partialStyle ? partialStyle.baselineShift : (Number(s.baselineShift) || 0);
+          if (document.activeElement !== $('inpBaselineShift')) $('inpBaselineShift').value = Math.round(dispShift);
+          $('inpBaselineShift').classList.toggle('opt-partial-active', !!isPartial);
+          $('inpBaselineShift').setAttribute('data-tip', isPartial ? 'Desplazamiento vertical de la selección (px)' : 'Desplazamiento vertical / Baseline (px)');
+        }
         $('inpTextColor').value = s.color;
         $('btnStrokeToggle').classList.toggle('active', !!s.strokeEnabled);
         $('inpStrokeColor').value = s.strokeColor;
@@ -8064,15 +8394,20 @@
         $('inpBoxBgColor').value = s.boxBgColor || '#ffffff';
 
         $('selWarpType').value = warp.type || 'none';
-        $('rngWarpBend').value = warp.bend || 0; $('lblWarpBend').textContent = `${warp.bend || 0}%`;
-        $('rngWarpDistH').value = warp.distH || 0; $('lblWarpDistH').textContent = `${warp.distH || 0}%`;
-        $('rngWarpDistV').value = warp.distV || 0; $('lblWarpDistV').textContent = `${warp.distV || 0}%`;
+        const setSliderNum = (rngId, inpId, val) => {
+          const r = $(rngId), n = $(inpId);
+          if (r) r.value = val;
+          if (n && document.activeElement !== n) n.value = val;
+        };
+        setSliderNum('rngWarpBend', 'inpWarpBend', Math.round(warp.bend || 0));
+        setSliderNum('rngWarpDistH', 'inpWarpDistH', Math.round(warp.distH || 0));
+        setSliderNum('rngWarpDistV', 'inpWarpDistV', Math.round(warp.distV || 0));
 
-        $('rngRotation').value = Math.round(tr.rotation || 0); $('lblRotation').textContent = `${Math.round(tr.rotation || 0)}°`;
-        $('rngSkewX').value = Math.round(tr.skewX || 0); $('lblSkewX').textContent = `${Math.round(tr.skewX || 0)}°`;
-        $('rngSkewY').value = Math.round(tr.skewY || 0); $('lblSkewY').textContent = `${Math.round(tr.skewY || 0)}°`;
-        $('rngScaleX').value = Math.round(tr.scaleX || 100); $('lblScaleX').textContent = `${Math.round(tr.scaleX || 100)}%`;
-        $('rngScaleY').value = Math.round(tr.scaleY || 100); $('lblScaleY').textContent = `${Math.round(tr.scaleY || 100)}%`;
+        setSliderNum('rngRotation', 'inpRotation', Math.round(tr.rotation || 0));
+        setSliderNum('rngSkewX', 'inpSkewX', Math.round(tr.skewX || 0));
+        setSliderNum('rngSkewY', 'inpSkewY', Math.round(tr.skewY || 0));
+        setSliderNum('rngScaleX', 'inpScaleX', Math.round(tr.scaleX || 100));
+        setSliderNum('rngScaleY', 'inpScaleY', Math.round(tr.scaleY || 100));
 
         const isPersp = !!(sel && sel.perspectiveEnabled);
         $('btnTogglePerspQuad').classList.toggle('active', isPersp);
@@ -8841,6 +9176,8 @@
       let inlineEditingNewPlaceholder = false;
       function openInlineEditor(layer, opts = {}) {
         state.editingLayerId = layer.id;
+        state.textSelection = null;
+        state.inlineLivePreview = false;
         inlineEditingNewPlaceholder = !!opts.isNewFreeType;
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
         const b = getLayerVisualBounds(layer);
@@ -8889,6 +9226,7 @@
           ta.style.padding = '2px 4px';
         }
 
+        ta.style.opacity = '1';
         editor.style.display = 'block';
         render(); // Hides underlying canvas text so editing happens directly in-place
         ta.focus();
@@ -8903,6 +9241,9 @@
         const wasNew = inlineEditingNewPlaceholder;
         inlineEditingNewPlaceholder = false;
         state.editingLayerId = null;
+        state.textSelection = null;
+        state.inlineLivePreview = false;
+        $('inlineEditorTextarea').style.opacity = '1';
         editor.style.display = 'none';
         if (layer) {
           const newText = $('inlineEditorTextarea').value.trim();
@@ -9176,7 +9517,7 @@
           if (e.shiftKey) deg = Math.round(deg / 15) * 15;
           while (deg > 180) deg -= 360; while (deg < -180) deg += 360;
           r.layer.transform.rotation = Math.round(deg);
-          $('rngRotation').value = r.layer.transform.rotation; $('lblRotation').textContent = `${r.layer.transform.rotation}°`;
+          $('rngRotation').value = r.layer.transform.rotation; if ($('inpRotation') && document.activeElement !== $('inpRotation')) $('inpRotation').value = r.layer.transform.rotation;
           render(); return;
         }
         if (state.draggingLayer) {
@@ -9536,14 +9877,44 @@
       // ============================================================
       // MUTATION HELPERS & EVENT LISTENERS
       // ============================================================
+      function hasActivePartialTextSelection(layer) {
+        if (!layer || state.editingLayerId !== layer.id || !state.textSelection) return false;
+        const ts = state.textSelection;
+        if (ts.layerId !== layer.id) return false;
+        const len = (layer.text || '').length;
+        return ts.end > ts.start && !(ts.start === 0 && ts.end >= len);
+      }
+
       function updateStyleProp(prop, value, needsRedetect = false, historyLabel = null) {
         const cleanVal = prop === 'align' ? normalizeAlign(value) : value;
-        state.toolStyle[prop] = cleanVal;
-        state.lockedTopProps[prop] = cleanVal;
         const sel = getSelectedTextLayer();
+
+        // If user highlighted a subset of letters/words inside the inline editor, apply ONLY to that selection!
+        if (sel && RICH_SPAN_PROPS.has(prop) && hasActivePartialTextSelection(sel)) {
+          const ta = $('inlineEditorTextarea');
+          if (ta && ta.value.trim() && ta.value !== sel.text) {
+            sel.text = ta.value;
+          }
+          applyRichSpanProp(sel, state.textSelection.start, state.textSelection.end, prop, cleanVal);
+          state.inlineLivePreview = true;
+          if (ta) ta.style.opacity = '0.18';
+          computeLayerLayout(sel, false);
+          if (historyLabel) pushHistory(historyLabel + ' (selección)');
+          else scheduleSessionAutoSave(1200);
+          syncToolbarUI(); renderLayersUI(); render();
+          return;
+        }
+
         if (sel) {
-          sel.style[prop] = cleanVal; computeLayerLayout(sel, needsRedetect);
+          // Editing an existing selected layer must ONLY change that layer, never hijack folder styles or future OCR placements!
+          if (RICH_SPAN_PROPS.has(prop)) clearRichSpanProp(sel, prop);
+          sel.style[prop] = cleanVal;
+          computeLayerLayout(sel, needsRedetect);
           if (historyLabel) pushHistory(historyLabel); else scheduleSessionAutoSave(1600);
+        } else {
+          // No layer selected: update free-tool default only (and only lock AA if toggled with no layer selected)
+          state.toolStyle[prop] = cleanVal;
+          if (prop === 'uppercase') state.lockedTopProps.uppercase = !!cleanVal;
         }
         syncToolbarUI(); renderLayersUI(); render();
       }
@@ -9820,6 +10191,18 @@
       $('btnAutoFit').addEventListener('click', () => updateStyleProp('autoFit', !getEditableStyleTarget().autoFit, false, 'Auto-ajustar'));
       ['btnAlignLeft', 'btnAlignCenter', 'btnAlignRight'].forEach(id => $(id).addEventListener('click', () => updateStyleProp('align', $(id).dataset.align, false, 'Alineación')));
       $('inpLineHeight').addEventListener('input', (e) => updateStyleProp('lineHeight', clamp(Number(e.target.value) || 1.18, 0.8, 2.5), false));
+      $('inpLetterSpacing').addEventListener('input', (e) => {
+        const raw = e.target.value;
+        if (raw === '' || raw === '-' || raw === '.') return;
+        updateStyleProp('letterSpacing', clamp(Number(raw) || 0, -10, 40), false);
+      });
+      $('inpLetterSpacing').addEventListener('change', (e) => updateStyleProp('letterSpacing', clamp(Number(e.target.value) || 0, -10, 40), false, 'Separación de letras'));
+      $('inpBaselineShift').addEventListener('input', (e) => {
+        const raw = e.target.value;
+        if (raw === '' || raw === '-') return;
+        updateStyleProp('baselineShift', clamp(Number(raw) || 0, -60, 60), false);
+      });
+      $('inpBaselineShift').addEventListener('change', (e) => updateStyleProp('baselineShift', clamp(Number(e.target.value) || 0, -60, 60), false, 'Desplazamiento vertical'));
       $('inpTextColor').addEventListener('input', (e) => updateStyleProp('color', e.target.value, false));
       $('btnStrokeToggle').addEventListener('click', () => updateStyleProp('strokeEnabled', !getEditableStyleTarget().strokeEnabled, false, 'Trazo'));
       $('inpStrokeColor').addEventListener('input', (e) => updateStyleProp('strokeColor', e.target.value, false));
@@ -10111,6 +10494,7 @@
           offsetY: (source.offsetY || 0) + dy,
           ocrBox: source.ocrBox ? { ...source.ocrBox } : null,
           quad: source.quad ? source.quad.map(p => ({ ...p })) : null,
+          richSpans: Array.isArray(source.richSpans) && source.richSpans.length ? source.richSpans.map(sp => ({ ...sp })) : [],
           transform: makeDefaultTransform(source.transform || {}),
           style: cloneStyle(source.style),
           geometry: source.geometry,
@@ -10601,19 +10985,40 @@
         const sel = getSelectedLayer(); if (sel) { rebuildLayerRenderCache(sel); pushHistory(`Deformar: ${t}`); }
         syncToolbarUI(); renderLayersUI(); render();
       });
-      $('rngWarpBend').addEventListener('input', (e) => updateWarpProp('bend', Number(e.target.value)));
-      $('rngWarpDistH').addEventListener('input', (e) => updateWarpProp('distH', Number(e.target.value)));
-      $('rngWarpDistV').addEventListener('input', (e) => updateWarpProp('distV', Number(e.target.value)));
+      function bindSliderWithNumber(rngId, inpId, minV, maxV, defV, onApply, label) {
+        const rng = $(rngId), inp = $(inpId);
+        if (rng) {
+          rng.addEventListener('input', (e) => onApply(clamp(Number(e.target.value), minV, maxV)));
+          rng.addEventListener('dblclick', () => onApply(defV, `Restablecer ${label}`));
+        }
+        if (inp) {
+          inp.addEventListener('input', (e) => {
+            const raw = e.target.value;
+            if (raw === '' || raw === '-') return;
+            const n = Number(raw);
+            if (isFinite(n)) onApply(clamp(n, minV, maxV));
+          });
+          inp.addEventListener('change', (e) => {
+            const n = Number(e.target.value);
+            const finalV = isFinite(n) ? clamp(n, minV, maxV) : defV;
+            inp.value = finalV;
+            onApply(finalV, label);
+          });
+        }
+      }
+      bindSliderWithNumber('rngWarpBend', 'inpWarpBend', -100, 100, 0, (v, lbl) => updateWarpProp('bend', v, lbl || null), 'Curvatura');
+      bindSliderWithNumber('rngWarpDistH', 'inpWarpDistH', -100, 100, 0, (v, lbl) => updateWarpProp('distH', v, lbl || null), 'Dist. H');
+      bindSliderWithNumber('rngWarpDistV', 'inpWarpDistV', -100, 100, 0, (v, lbl) => updateWarpProp('distV', v, lbl || null), 'Dist. V');
       $('btnResetWarp').addEventListener('click', () => {
         const fresh = makeDefaultWarp(); state.toolStyle.warp = { ...fresh };
         const sel = getSelectedLayer(); if (sel) { sel.style.warp = { ...fresh }; rebuildLayerRenderCache(sel); pushHistory('Resetear deformación'); }
         syncToolbarUI(); renderLayersUI(); render();
       });
-      $('rngRotation').addEventListener('input', (e) => updateTransformProp('rotation', Number(e.target.value)));
-      $('rngSkewX').addEventListener('input', (e) => updateTransformProp('skewX', Number(e.target.value)));
-      $('rngSkewY').addEventListener('input', (e) => updateTransformProp('skewY', Number(e.target.value)));
-      $('rngScaleX').addEventListener('input', (e) => updateTransformProp('scaleX', Number(e.target.value)));
-      $('rngScaleY').addEventListener('input', (e) => updateTransformProp('scaleY', Number(e.target.value)));
+      bindSliderWithNumber('rngRotation', 'inpRotation', -180, 180, 0, (v, lbl) => updateTransformProp('rotation', v, lbl || null), 'Rotación');
+      bindSliderWithNumber('rngSkewX', 'inpSkewX', -45, 45, 0, (v, lbl) => updateTransformProp('skewX', v, lbl || null), 'Sesgo X');
+      bindSliderWithNumber('rngSkewY', 'inpSkewY', -45, 45, 0, (v, lbl) => updateTransformProp('skewY', v, lbl || null), 'Sesgo Y');
+      bindSliderWithNumber('rngScaleX', 'inpScaleX', 35, 200, 100, (v, lbl) => updateTransformProp('scaleX', v, lbl || null), 'Escala X');
+      bindSliderWithNumber('rngScaleY', 'inpScaleY', 35, 200, 100, (v, lbl) => updateTransformProp('scaleY', v, lbl || null), 'Escala Y');
       $('btnResetTransform').addEventListener('click', () => { const sel = getSelectedLayer(); if (sel) { sel.transform = makeDefaultTransform(); pushHistory('Resetear transformación'); syncToolbarUI(); render(); } });
 
       $('btnTogglePerspQuad').addEventListener('click', () => {
@@ -10644,8 +11049,31 @@
       $('btnPasteMode').addEventListener('click', () => { state.pasteMode = !state.pasteMode; if (state.pasteMode) state.activeTool = 'text'; updateCanvasCursorForTool(); syncToolbarUI(); });
       $('btnRealignSelected').addEventListener('click', () => {
         const sel = getSelectedTextLayer();
-        if (sel) { sel.seedX += (sel.offsetX || 0); sel.seedY += (sel.offsetY || 0); sel.offsetX = 0; sel.offsetY = 0; sel.manualWidth = null; sel.manualHeight = null; computeLayerLayout(sel, true); pushHistory('Re-centrar globo'); syncAllUI(); render(); showToast('Globo recentrado ópticamente.', 'success'); }
-        else if (state.layers.some(l => !isWatermarkLayer(l))) { state.layers.forEach(l => { if (!isWatermarkLayer(l)) { l.offsetX = 0; l.offsetY = 0; l.manualWidth = null; l.manualHeight = null; computeLayerLayout(l, true); } }); pushHistory('Re-centrar todo'); syncAllUI(); render(); }
+        if (sel) {
+          sel.seedX += (sel.offsetX || 0);
+          sel.seedY += (sel.offsetY || 0);
+          sel.offsetX = 0;
+          sel.offsetY = 0;
+          computeLayerLayout(sel, true);
+          pushHistory('Re-centrar globo');
+          syncAllUI();
+          render();
+          showToast('Globo recentrado ópticamente.', 'success');
+        } else if (state.layers.some(l => !isWatermarkLayer(l))) {
+          state.layers.forEach(l => {
+            if (!isWatermarkLayer(l)) {
+              l.seedX += (l.offsetX || 0);
+              l.seedY += (l.offsetY || 0);
+              l.offsetX = 0;
+              l.offsetY = 0;
+              computeLayerLayout(l, true);
+            }
+          });
+          pushHistory('Re-centrar todo');
+          syncAllUI();
+          render();
+          showToast('Capas recentradas ópticamente.', 'success');
+        }
       });
 
       $('btnPrevLine').addEventListener('click', () => {
@@ -11748,10 +12176,53 @@
         else runOptimizedExport();
       });
 
-      $('inlineEditorTextarea').addEventListener('blur', () => { if (state.editingLayerId) closeInlineEditor(true); });
+      let keepInlineEditorOnBlur = false;
+      document.addEventListener('pointerdown', (e) => {
+        if (!state.editingLayerId) return;
+        if (e.target && e.target.closest && (
+          e.target.closest('.options-bar')
+          || e.target.closest('#topFontPopover')
+          || e.target.closest('#swatchTextFg')
+        )) {
+          keepInlineEditorOnBlur = true;
+          setTimeout(() => { keepInlineEditorOnBlur = false; }, 450);
+        }
+      }, true);
+
+      function captureInlineTextSelection() {
+        const ta = $('inlineEditorTextarea');
+        if (!ta || !state.editingLayerId) return;
+        const start = ta.selectionStart || 0;
+        const end = ta.selectionEnd || 0;
+        if (end > start) {
+          state.textSelection = { layerId: state.editingLayerId, start, end };
+        } else {
+          state.textSelection = null;
+        }
+        syncToolbarUI();
+      }
+
+      $('inlineEditorTextarea').addEventListener('focus', () => {
+        if (state.inlineLivePreview) {
+          state.inlineLivePreview = false;
+          $('inlineEditorTextarea').style.opacity = '1';
+          render();
+        }
+      });
+      $('inlineEditorTextarea').addEventListener('select', captureInlineTextSelection);
+      $('inlineEditorTextarea').addEventListener('keyup', captureInlineTextSelection);
+      $('inlineEditorTextarea').addEventListener('mouseup', captureInlineTextSelection);
+      $('inlineEditorTextarea').addEventListener('pointerup', captureInlineTextSelection);
+      $('inlineEditorTextarea').addEventListener('blur', (e) => {
+        if (keepInlineEditorOnBlur) { keepInlineEditorOnBlur = false; return; }
+        const rel = e.relatedTarget;
+        if (rel && rel.closest && (rel.closest('.options-bar') || rel.closest('#topFontPopover') || rel.closest('#swatchTextFg'))) return;
+        if (state.editingLayerId) closeInlineEditor(true);
+      });
       $('inlineEditorTextarea').addEventListener('input', () => {
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
         editor.style.height = Math.max(editor.offsetHeight, ta.scrollHeight + 4) + 'px';
+        captureInlineTextSelection();
       });
       $('inlineEditorTextarea').addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { e.preventDefault(); closeInlineEditor(false); }
