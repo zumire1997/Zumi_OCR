@@ -1002,6 +1002,16 @@
     .layer-mini-btn.is-locked { color: #d8b4fe; }
     .layer-mini-btn.is-hidden-state { color: var(--text-dim); }
     .layer-item.locked-row .layer-name { color: var(--text-secondary); }
+    .layer-item.hidden-row { opacity: 0.54; }
+    .layer-status-badges {
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-left: auto; flex-shrink: 0; pointer-events: none;
+    }
+    .layer-status-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--text-dim);
+    }
+    .layer-status-badge.is-locked { color: #c4b5fd; }
     .layers-footer-bar {
       height: 27px; padding: 0 6px; flex-shrink: 0;
       border-top: 1px solid var(--border); background: #19191e;
@@ -1009,6 +1019,12 @@
     }
     .layers-footer-group {
       display: inline-flex; align-items: center; gap: 2px;
+    }
+    .layers-footer-bar .win-ctrl-btn.is-active {
+      background: #2c2640; color: #e5dcff; border: 1px solid var(--accent-border);
+    }
+    .layers-footer-bar .win-ctrl-btn:disabled {
+      opacity: 0.36; cursor: default; pointer-events: none;
     }
     .top-font-trigger {
       width: 146px; height: 24px; padding: 0 7px;
@@ -1943,6 +1959,11 @@
               <span class="menu-shortcut"></span>
             </button>
             <div class="menu-sep"></div>
+            <button class="menu-action" id="btnMenuToggleHyphenation" type="button">
+              <span class="menu-action-left"><i data-lucide="wrap-text" width="13" height="13"></i> Separación silábica (-)</span>
+              <span class="menu-shortcut" id="lblHyphenationMenuState">✓</span>
+            </button>
+            <div class="menu-sep"></div>
             <button class="menu-action" id="btnMenuSaveStyle" type="button">
               <span class="menu-action-left"><i data-lucide="plus" width="13" height="13"></i> Guardar estilo actual…</span>
               <span class="menu-shortcut"></span>
@@ -2779,6 +2800,8 @@
           <div class="layers-list" id="layersContainer"></div>
           <div class="layers-footer-bar">
             <div class="layers-footer-group">
+              <button class="win-ctrl-btn" id="btnLayerVis" data-tip="Ocultar capa seleccionada"><i data-lucide="eye" width="12" height="12"></i></button>
+              <button class="win-ctrl-btn" id="btnLayerLock" data-tip="Bloquear capa seleccionada"><i data-lucide="unlock" width="12" height="12"></i></button>
               <button class="win-ctrl-btn" id="btnLayerDuplicate" title="Duplicar capa seleccionada (Ctrl+J o Alt+arrastrar)"><i data-lucide="copy" width="12" height="12"></i></button>
             </div>
             <div class="layers-footer-group">
@@ -2888,6 +2911,14 @@
           </button>
         </div>
 
+        <div class="prop-field" id="singleExportNameWrap">
+          <label for="inpSingleExportName">Nombre del archivo</label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="text" id="inpSingleExportName" placeholder="Ej. 01" style="flex:1;">
+            <span id="lblSingleExportExt" style="font-size:11.5px;color:var(--text-muted);background:#14141d;border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px 8px;flex-shrink:0;">.jpg</span>
+          </div>
+        </div>
+
         <div class="batch-export-box" id="batchExportSection" hidden>
           <div class="prop-grid">
             <div class="prop-field">
@@ -2900,7 +2931,7 @@
             </div>
             <div class="prop-field">
               <label for="inpBatchChapterName">Nombre del archivo .ZIP</label>
-              <input type="text" id="inpBatchChapterName" placeholder="Ej. capitulo_14_zumi">
+              <input type="text" id="inpBatchChapterName" placeholder="Ej. capitulo_14">
             </div>
           </div>
           <label style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-secondary);cursor:pointer;">
@@ -2912,14 +2943,15 @@
         <div id="lossyOptionsWrap" style="display:flex;flex-direction:column;gap:10px;">
           <div class="prop-grid">
             <div class="prop-field">
-              <label for="selExportFormat">Formato de imagen</label>
+              <label for="selExportFormat">Formato</label>
               <select id="selExportFormat">
                 <option value="image/webp">WebP (Lossy — ideal webtoon)</option>
                 <option value="image/jpeg" selected>JPG (Lossy — compatible total)</option>
                 <option value="image/png">PNG (Sin pérdida / Lossless)</option>
+                <option value="application/x-photoshop" id="optExportFormatPsd">PSD (Editable — capas + texto)</option>
               </select>
             </div>
-            <div class="prop-field">
+            <div class="prop-field" id="exportResizeFieldWrap">
               <label for="selExportResize">Ancho máximo</label>
               <select id="selExportResize">
                 <option value="0" selected>Original (sin escalar)</option>
@@ -2930,25 +2962,27 @@
             </div>
           </div>
 
-          <div class="prop-field">
-            <label for="rngExportQuality">Calidad Lossy <span id="lblExportQuality">85%</span></label>
-            <input type="range" id="rngExportQuality" min="30" max="100" value="85">
-          </div>
+          <div id="lossyQualityControlsWrap" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="prop-field">
+              <label for="rngExportQuality">Calidad Lossy <span id="lblExportQuality">85%</span></label>
+              <input type="range" id="rngExportQuality" min="30" max="100" value="85">
+            </div>
 
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn" data-qpreset="72" style="flex:1;">Ligero (72%)</button>
-            <button class="btn active" data-qpreset="85" style="flex:1;">Balanceado (85%)</button>
-            <button class="btn" data-qpreset="94" style="flex:1;">Alta (94%)</button>
-          </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn" data-qpreset="72" style="flex:1;">Ligero (72%)</button>
+              <button class="btn active" data-qpreset="85" style="flex:1;">Balanceado (85%)</button>
+              <button class="btn" data-qpreset="94" style="flex:1;">Alta (94%)</button>
+            </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#14141d;border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
-            <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
-              <input type="checkbox" id="chkTargetMaxKb">
-              <span>Ajustar calidad automática al peso máx.:</span>
-            </label>
-            <div style="display:flex;align-items:center;gap:4px;">
-              <input type="number" id="inpTargetMaxKb" min="40" max="5000" value="250" style="width:68px;">
-              <span style="font-size:11px;color:var(--text-muted);">KB</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#14141d;border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+              <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+                <input type="checkbox" id="chkTargetMaxKb">
+                <span>Ajustar calidad automática al peso máx.:</span>
+              </label>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <input type="number" id="inpTargetMaxKb" min="40" max="5000" value="250" style="width:68px;">
+                <span style="font-size:11px;color:var(--text-muted);">KB</span>
+              </div>
             </div>
           </div>
 
@@ -2981,6 +3015,33 @@
       <div class="modal-footer">
         <button class="btn" id="btnCancelExportModal">Cancelar</button>
         <button class="btn btn-primary" id="btnDownloadOptimized"><i data-lucide="download" width="14" height="14"></i> <span id="lblExportPrimaryBtn">Descargar imagen</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MOBILE / TABLET / WEBVIEW SAFE FILE SAVE -->
+  <div class="modal-backdrop" id="mobileDownloadModal">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header">
+        <span>Guardar archivo en el dispositivo</span>
+        <button class="btn btn-ghost btn-icon" id="btnCloseMobileDlModal"><i data-lucide="x" width="16" height="16"></i></button>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <div class="prop-field">
+          <label for="inpMobileDlFilename">Nombre del archivo <span id="lblMobileDlSize" style="color:var(--accent-hover);font-weight:500;"></span></label>
+          <input type="text" id="inpMobileDlFilename">
+        </div>
+        <div id="mobileDlPreviewWrap" hidden style="background:#111118;border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;">
+          <img id="imgMobileDlPreview" alt="Vista previa de imagen exportada" style="max-width:100%;max-height:220px;border-radius:4px;object-fit:contain;">
+          <div style="font-size:10.5px;color:var(--text-muted);margin-top:6px;">Si la descarga directa está bloqueada en tu tablet/móvil, mantén presionada la imagen y elige «Guardar imagen».</div>
+        </div>
+        <div id="lblMobileDlHint" style="font-size:11px;color:var(--text-secondary);line-height:1.45;">
+          En tablets y móviles, pulsa <strong>Guardar / Compartir</strong> para guardarlo directo en tu carpeta de Archivos o Descargas.
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <button class="btn" id="btnMobileDlDirect" type="button"><i data-lucide="download" width="13" height="13"></i> Descargar directo</button>
+        <button class="btn btn-primary" id="btnMobileDlShare" type="button"><i data-lucide="share-2" width="13" height="13"></i> Guardar / Compartir</button>
       </div>
     </div>
   </div>
@@ -3681,6 +3742,7 @@
         activeStyleId: '',
         activeStyleFolderId: '',
         showBottomBar: true,
+        autoHyphenate: true,
         styleFolders: [],
         styles: [],
         fxAslPresets: DEFAULT_FX_ASL_PRESETS.map(p => ({ ...p, fx: makeDefaultFx(p.fx) })),
@@ -4037,7 +4099,9 @@
         try {
           const prefBar = localStorage.getItem('zumi_typer_show_bottom_bar_v1');
           state.showBottomBar = prefBar !== 'false';
-        } catch (_) { state.showBottomBar = true; }
+          const prefHyph = localStorage.getItem('zumi_typer_hyphenation_v1');
+          state.autoHyphenate = prefHyph !== 'false';
+        } catch (_) { state.showBottomBar = true; state.autoHyphenate = true; }
         loadFxAslFromStorage();
       }
 
@@ -4956,6 +5020,260 @@
         return [maxLeft, minRight];
       }
 
+      // ============================================================
+      // SPANISH SYLLABIC HYPHENATION ENGINE (RAE RULES FOR MANGA)
+      // ============================================================
+      const ES_STRONG_VOWELS = new Set(['a', 'e', 'o', 'á', 'é', 'ó']);
+      const ES_WEAK_UNSTRESSED = new Set(['i', 'u', 'ü']);
+      const ES_WEAK_STRESSED = new Set(['í', 'ú']);
+      const ES_ALL_VOWELS = new Set(['a', 'e', 'o', 'á', 'é', 'ó', 'i', 'u', 'ü', 'í', 'ú']);
+      const ES_INSEPARABLE_ONSETS = new Set(['pr', 'br', 'tr', 'dr', 'cr', 'gr', 'fr', 'pl', 'bl', 'cl', 'gl', 'fl']);
+      const ES_DIGRAPHS = new Set(['ch', 'll', 'rr']);
+
+      function isEsVowel(ch) { return ES_ALL_VOWELS.has(ch); }
+
+      function isEsHiatus(v1, v2) {
+        if (v1 === v2) return true;
+        if (ES_STRONG_VOWELS.has(v1) && ES_STRONG_VOWELS.has(v2)) return true;
+        if (ES_WEAK_STRESSED.has(v1) && (ES_STRONG_VOWELS.has(v2) || ES_WEAK_STRESSED.has(v2))) return true;
+        if (ES_WEAK_STRESSED.has(v2) && (ES_STRONG_VOWELS.has(v1) || ES_WEAK_STRESSED.has(v1))) return true;
+        return false;
+      }
+
+      function syllabifySpanishCore(core) {
+        if (!core || core.length < 4) return [core];
+        const lower = core.toLowerCase();
+        // Tokenize into vowel nuclei and consonant units (keeping ch, ll, rr atomic)
+        const units = [];
+        let i = 0;
+        while (i < core.length) {
+          const ch = lower[i];
+          if (isEsVowel(ch)) {
+            let end = i + 1;
+            while (end < core.length && isEsVowel(lower[end])) {
+              if (isEsHiatus(lower[end - 1], lower[end])) break;
+              // Triphthong guard: max 3 vowels in one nucleus, only weak+strong+weak
+              if (end - i >= 2) {
+                const prev2 = lower[end - 2], prev1 = lower[end - 1], curV = lower[end];
+                if (!(ES_WEAK_UNSTRESSED.has(prev2) && ES_STRONG_VOWELS.has(prev1) && ES_WEAK_UNSTRESSED.has(curV))) break;
+              }
+              end++;
+            }
+            units.push({ type: 'V', start: i, end, text: core.slice(i, end), low: lower.slice(i, end) });
+            i = end;
+          } else {
+            if (i + 1 < core.length && ES_DIGRAPHS.has(lower.slice(i, i + 2))) {
+              units.push({ type: 'C', start: i, end: i + 2, text: core.slice(i, i + 2), low: lower.slice(i, i + 2) });
+              i += 2;
+            } else {
+              units.push({ type: 'C', start: i, end: i + 1, text: core.slice(i, i + 1), low: lower[i] });
+              i += 1;
+            }
+          }
+        }
+        const vIndices = [];
+        for (let u = 0; u < units.length; u++) {
+          if (units[u].type === 'V') vIndices.push(u);
+        }
+        if (vIndices.length <= 1) return [core];
+
+        const breakOffsets = [];
+        for (let k = 0; k < vIndices.length - 1; k++) {
+          const v1Idx = vIndices[k];
+          const v2Idx = vIndices[k + 1];
+          const cUnits = units.slice(v1Idx + 1, v2Idx);
+          const cCount = cUnits.length;
+          let splitCharIdx;
+          if (cCount === 0) {
+            // Hiatus directly between two vowel nuclei
+            splitCharIdx = units[v2Idx].start;
+          } else if (cCount === 1) {
+            // V-CV (includes ch, ll, rr as single unit, and h -> a-ho-ra)
+            splitCharIdx = cUnits[0].start;
+          } else if (cCount === 2) {
+            const pair = cUnits[0].low + cUnits[1].low;
+            if (ES_INSEPARABLE_ONSETS.has(pair)) {
+              splitCharIdx = cUnits[0].start; // V-C1C2V
+            } else {
+              splitCharIdx = cUnits[1].start; // VC1-C2V
+            }
+          } else if (cCount === 3) {
+            const lastPair = cUnits[1].low + cUnits[2].low;
+            if (ES_INSEPARABLE_ONSETS.has(lastPair)) {
+              splitCharIdx = cUnits[1].start; // VC1-C2C3V
+            } else {
+              splitCharIdx = cUnits[2].start; // VC1C2-C3V
+            }
+          } else {
+            // 4+ consonants: keep last 2 as onset if inseparable, else split after 2nd
+            const lastPair = cUnits[cCount - 2].low + cUnits[cCount - 1].low;
+            splitCharIdx = ES_INSEPARABLE_ONSETS.has(lastPair)
+              ? cUnits[cCount - 2].start
+              : cUnits[Math.min(2, cCount - 1)].start;
+          }
+          if (splitCharIdx > 0 && splitCharIdx < core.length) {
+            breakOffsets.push(splitCharIdx);
+          }
+        }
+        if (!breakOffsets.length) return [core];
+        const syllables = [];
+        let prev = 0;
+        for (const off of breakOffsets) {
+          if (off > prev) { syllables.push(core.slice(prev, off)); prev = off; }
+        }
+        if (prev < core.length) syllables.push(core.slice(prev));
+        return syllables;
+      }
+
+      // Returns candidate splits [{ left, right }] ordered from longest left to shortest left
+      function getSpanishHyphenSplits(rawWord) {
+        if (!rawWord || rawWord.length < 4) return [];
+        const splits = [];
+        // 1. Natural existing hyphen positions (e.g., "ex-novio" -> "ex-" / "novio")
+        const hyphenParts = rawWord.split('-');
+        if (hyphenParts.length > 1) {
+          for (let i = hyphenParts.length - 1; i >= 1; i--) {
+            const left = hyphenParts.slice(0, i).join('-') + '-';
+            const right = hyphenParts.slice(i).join('-');
+            if (left.length >= 2 && right.length >= 2) {
+              splits.push({ left, right });
+            }
+          }
+        }
+        // 2. Spanish syllabic splits on the alphabetic core (preserving leading/trailing punctuation)
+        const m = rawWord.match(/^([^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]*)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)([^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]*)$/);
+        if (m) {
+          const [, lead, core, trail] = m;
+          const syls = syllabifySpanishCore(core);
+          if (syls.length > 1) {
+            for (let i = syls.length - 1; i >= 1; i--) {
+              const leftCore = syls.slice(0, i).join('');
+              const rightCore = syls.slice(i).join('');
+              // Typographic RAE rule: avoid 1-letter orphans before or after a hyphen
+              if (leftCore.length < 2 || rightCore.length < 2) continue;
+              splits.push({ left: lead + leftCore + '-', right: rightCore + trail });
+            }
+          }
+        }
+        // Sort longest left first for greedy optimal fill
+        splits.sort((a, b) => b.left.length - a.left.length);
+        return splits;
+      }
+
+      // Split an oversized word to fit maxW using Spanish syllables first, falling back to char split only if a single syllable exceeds maxW
+      function splitWordPrefixToFit(word, maxW, allowCharFallback = true) {
+        const candidates = getSpanishHyphenSplits(word);
+        for (const c of candidates) {
+          if (measureCtx.measureText(c.left).width <= maxW + 0.5) {
+            return c;
+          }
+        }
+        if (!allowCharFallback || word.length <= 2) return null;
+        // Character fallback for extreme ultra-narrow bubbles or unbreakable tokens (e.g., "AAAAAAAAA")
+        for (let k = word.length - 1; k >= 1; k--) {
+          const left = word.slice(0, k) + '-';
+          const right = word.slice(k);
+          if (measureCtx.measureText(left).width <= maxW + 0.5) {
+            return { left, right };
+          }
+        }
+        return { left: word.slice(0, 1) + '-', right: word.slice(1) };
+      }
+
+      // Pack paragraphs into variable-width bubble scanlines using Spanish syllabic hyphenation
+      function packBubbleWithHyphenation(paragraphs, lineSpans, fontSize) {
+        const targetLines = lineSpans.length;
+        const lines = [];
+        let lineIdx = 0;
+        let hyphenCount = 0;
+        const avgSpanW = lineSpans.reduce((acc, sp) => acc + (sp[1] - sp[0]), 0) / Math.max(1, targetLines);
+        const isNarrowBubble = avgSpanW < fontSize * 11.5;
+
+        for (let p = 0; p < paragraphs.length; p++) {
+          const rawWords = paragraphs[p].trim().split(/\s+/).filter(Boolean);
+          if (!rawWords.length) {
+            if (lineIdx >= targetLines) return null;
+            lines.push('');
+            lineIdx++;
+            continue;
+          }
+          const queue = rawWords.slice();
+          let cur = '';
+          let guard = 0;
+          while (queue.length > 0 && guard++ < 400) {
+            if (lineIdx >= targetLines) return null;
+            const maxW = lineSpans[lineIdx][1] - lineSpans[lineIdx][0];
+            const word = queue.shift();
+            const cand = cur ? cur + ' ' + word : word;
+            if (measureCtx.measureText(cand).width <= maxW + 0.5) {
+              cur = cand;
+              continue;
+            }
+            // Doesn't fit whole on current line
+            const nextMaxW = (lineIdx + 1 < targetLines) ? (lineSpans[lineIdx + 1][1] - lineSpans[lineIdx + 1][0]) : maxW;
+            const wordW = measureCtx.measureText(word).width;
+            const curW = cur ? measureCtx.measureText(cur).width : 0;
+
+            if (cur) {
+              const fitsNextWhole = wordW <= nextMaxW + 0.5;
+              const shouldTryHyphenOnCur = !fitsNextWhole || (isNarrowBubble && curW < maxW * 0.48 && word.length >= 6);
+              if (shouldTryHyphenOnCur) {
+                const splits = getSpanishHyphenSplits(word);
+                let picked = null;
+                for (const sp of splits) {
+                  const test = cur + ' ' + sp.left;
+                  const tw = measureCtx.measureText(test).width;
+                  if (tw <= maxW + 0.5) {
+                    if (fitsNextWhole && tw < maxW * 0.58) continue;
+                    picked = sp;
+                    break;
+                  }
+                }
+                if (picked) {
+                  lines.push(cur + ' ' + picked.left);
+                  hyphenCount++;
+                  lineIdx++;
+                  cur = '';
+                  queue.unshift(picked.right);
+                  continue;
+                }
+              }
+              // Move word to next line
+              lines.push(cur);
+              lineIdx++;
+              cur = '';
+              queue.unshift(word);
+              continue;
+            }
+
+            // cur is empty and word alone exceeds maxW -> must hyphenate
+            const cut = splitWordPrefixToFit(word, maxW, true);
+            if (!cut) return null;
+            lines.push(cut.left);
+            hyphenCount++;
+            lineIdx++;
+            if (cut.right) queue.unshift(cut.right);
+          }
+          if (cur) {
+            if (lineIdx >= targetLines) return null;
+            lines.push(cur);
+            lineIdx++;
+          }
+        }
+        if (lines.length > targetLines) return null;
+        // Compute shape cost similar to packBalancedWords + gentle hyphen penalty
+        let cost = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const cap = lineSpans[i][1] - lineSpans[i][0];
+          const ideal = cap * 0.84;
+          const lw = measureCtx.measureText(lines[i]).width;
+          const ratio = lw / Math.max(1, ideal);
+          cost += (1 - ratio) * (1 - ratio);
+        }
+        cost = (cost / Math.max(1, lines.length)) + hyphenCount * 0.16;
+        return { lines, cost, hyphenCount };
+      }
+
       function packBalancedWords(words, maxWidths) {
         const n = words.length, L = maxWidths.length;
         if (n === 0 || L === 0 || L > n) return null;
@@ -5054,6 +5372,15 @@
             if (!overflow && tmp.length <= targetLines) packed = tmp;
           }
 
+          // If whole-word packing couldn't fit the narrow bubble and Spanish hyphenation is enabled, hyphenate!
+          if (!packed && state.autoHyphenate !== false) {
+            const hRes = packBubbleWithHyphenation(paragraphs, lineSpans, fontSize);
+            if (hRes && hRes.lines.length <= targetLines) {
+              packed = hRes.lines;
+              shapeCost = hRes.cost;
+            }
+          }
+
           if (packed && packed.length <= targetLines) {
             const finalN = packed.length, finalTop = centerY - (finalN * lineHeightPx) / 2;
             const positioned = []; let allFit = true;
@@ -5090,15 +5417,66 @@
         const maxW = Math.max(12, box.w - pad * 2), lineHeightPx = fontSize * style.lineHeight;
         measureCtx.font = buildCanvasFont(style, fontSize);
         const lines = [];
+        const useHyphen = state.autoHyphenate !== false;
+        const isNarrowBox = maxW < fontSize * 11.5;
         for (const para of display.split(/\r?\n/)) {
           const words = para.trim().split(/\s+/).filter(Boolean);
           if (!words.length) { lines.push(''); continue; }
-          let cur = words[0];
-          for (let i = 1; i < words.length; i++) {
-            const test = cur + ' ' + words[i];
-            if (measureCtx.measureText(test).width <= maxW) cur = test; else { lines.push(cur); cur = words[i]; }
+          if (!useHyphen) {
+            let cur = words[0];
+            for (let i = 1; i < words.length; i++) {
+              const test = cur + ' ' + words[i];
+              if (measureCtx.measureText(test).width <= maxW) cur = test; else { lines.push(cur); cur = words[i]; }
+            }
+            lines.push(cur);
+            continue;
           }
-          lines.push(cur);
+          const queue = words.slice();
+          let cur = '';
+          let guard = 0;
+          while (queue.length > 0 && guard++ < 500) {
+            const word = queue.shift();
+            const test = cur ? cur + ' ' + word : word;
+            if (measureCtx.measureText(test).width <= maxW + 0.5) {
+              cur = test;
+              continue;
+            }
+            const wordW = measureCtx.measureText(word).width;
+            const curW = cur ? measureCtx.measureText(cur).width : 0;
+            if (cur) {
+              const fitsNextWhole = wordW <= maxW + 0.5;
+              const shouldTryHyphenOnCur = !fitsNextWhole || (isNarrowBox && curW < maxW * 0.48 && word.length >= 6);
+              if (shouldTryHyphenOnCur) {
+                const splits = getSpanishHyphenSplits(word);
+                let picked = null;
+                for (const sp of splits) {
+                  const cand = cur + ' ' + sp.left;
+                  const cw = measureCtx.measureText(cand).width;
+                  if (cw <= maxW + 0.5) {
+                    if (fitsNextWhole && cw < maxW * 0.58) continue;
+                    picked = sp;
+                    break;
+                  }
+                }
+                if (picked) {
+                  lines.push(cur + ' ' + picked.left);
+                  cur = '';
+                  queue.unshift(picked.right);
+                  continue;
+                }
+              }
+              lines.push(cur);
+              cur = '';
+              queue.unshift(word);
+              continue;
+            }
+            // cur is empty and word exceeds maxW -> hyphenate without shrinking font
+            const cut = splitWordPrefixToFit(word, maxW, true);
+            if (!cut) { lines.push(word); continue; }
+            lines.push(cut.left);
+            if (cut.right) queue.unshift(cut.right);
+          }
+          if (cur) lines.push(cur);
         }
         const totalH = lines.length * lineHeightPx, centerX = box.x + box.w / 2, centerY = box.y + box.h / 2, topY = centerY - totalH / 2;
         const anchorX = align === 'left' ? box.x + pad : align === 'right' ? box.x + box.w - pad : centerX;
@@ -6573,15 +6951,37 @@
         }
       }
 
+      function sanitizeExportStem(raw, fallback = 'pagina') {
+        const cleaned = String(raw || '')
+          .trim()
+          .replace(/\.(jpg|jpeg|webp|png|psd|zip)$/i, '')
+          .replace(/[\\/:*?"<>|]+/g, '_')
+          .trim();
+        return cleaned || fallback;
+      }
+
       async function runOptimizedExport() {
-        const mime = $('selExportFormat').value, maxW = Number($('selExportResize').value) || 0;
+        const mime = $('selExportFormat').value;
+        const defaultStem = sanitizeExportStem((state.imageName || 'pagina').replace(/\.[^.]+$/, ''), 'pagina');
+        const customStem = sanitizeExportStem($('inpSingleExportName')?.value, defaultStem);
+
+        if (mime === 'application/x-photoshop') {
+          $('exportModal').classList.remove('open');
+          await exportPsd(customStem);
+          return;
+        }
+
+        const maxW = Number($('selExportResize').value) || 0;
         const q = Number($('rngExportQuality').value) || 85, useTarget = $('chkTargetMaxKb').checked, targetKb = Number($('inpTargetMaxKb').value) || 250;
         const res = await encodeWithLossyOptions(mime, q, maxW, useTarget, targetKb);
         if (!res.blob) { showToast('No se pudo exportar la imagen.', 'error'); return; }
         const ext = mime === 'image/webp' ? 'webp' : mime === 'image/png' ? 'png' : 'jpg';
-        downloadBlob(res.blob, `${state.imageName.replace(/\.[^.]+$/, '')}_zumi.${ext}`);
+        const outName = `${customStem}.${ext}`;
         $('exportModal').classList.remove('open');
-        showToast(`Exportado ${ext.toUpperCase()} (${formatBytes(res.blob.size)}, Q${res.usedQuality}%).`, 'success');
+        const dl = await downloadBlob(res.blob, outName);
+        if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+          showToast(`Exportado ${outName} (${formatBytes(res.blob.size)}, Q${res.usedQuality}%).`, 'success');
+        }
       }
 
       function hexToRgbObj(hex) {
@@ -6727,12 +7127,17 @@
         return { buffer, layerCount: children.length };
       }
 
-      function exportPsd() {
+      async function exportPsd(customStem = '') {
         if (!state.bgCanvas) { showToast('Carga una imagen primero.', 'warn'); return; }
         try {
           const { buffer, layerCount } = buildPsdBufferForCurrentPage();
-          downloadBlob(new Blob([buffer], { type: 'application/octet-stream' }), `${state.imageName.replace(/\.[^.]+$/, '')}_zumi.psd`);
-          showToast(`.PSD exportado con ${layerCount} capas (incluyendo texto editable, fx y marca de agua).`, 'success');
+          const defaultStem = sanitizeExportStem((state.imageName || 'pagina').replace(/\.[^.]+$/, ''), 'pagina');
+          const stem = sanitizeExportStem(customStem, defaultStem);
+          const outName = `${stem}.psd`;
+          const dl = await downloadBlob(new Blob([buffer], { type: 'application/octet-stream' }), outName);
+          if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+            showToast(`${outName} exportado con ${layerCount} capas editables.`, 'success');
+          }
         } catch (err) { showToast('Error al generar .PSD: ' + (err.message || err), 'error'); }
       }
 
@@ -6878,32 +7283,55 @@
         const isBatch = state.exportScope === 'batch';
         const batchMode = $('selBatchContent').value;
         const pageCount = state.pages.length;
+        if ($('optExportFormatPsd')) $('optExportFormatPsd').hidden = isBatch;
+        if (isBatch && $('selExportFormat').value === 'application/x-photoshop') {
+          $('selExportFormat').value = 'image/jpeg';
+        }
+        const fmt = $('selExportFormat').value;
+        const isSinglePsd = !isBatch && fmt === 'application/x-photoshop';
         $('btnExportScopeSingle').classList.toggle('active', !isBatch);
         $('btnExportScopeBatch').classList.toggle('active', isBatch);
         $('lblBatchPageCount').textContent = `${pageCount} pág${pageCount === 1 ? '' : 's'}`;
+        if ($('singleExportNameWrap')) $('singleExportNameWrap').hidden = isBatch;
+        if ($('lblSingleExportExt')) {
+          $('lblSingleExportExt').textContent = fmt === 'image/webp' ? '.webp' : fmt === 'image/png' ? '.png' : fmt === 'application/x-photoshop' ? '.psd' : '.jpg';
+        }
         $('batchExportSection').hidden = !isBatch;
         $('lossyOptionsWrap').hidden = (isBatch && batchMode === 'psd');
-        $('exportStatCard').hidden = isBatch;
-        $('lblExportPrimaryBtn').textContent = isBatch ? `Exportar capítulo (${pageCount} págs .ZIP)` : 'Descargar imagen';
+        if ($('exportResizeFieldWrap')) $('exportResizeFieldWrap').hidden = isSinglePsd;
+        if ($('lossyQualityControlsWrap')) $('lossyQualityControlsWrap').hidden = isSinglePsd;
+        $('exportStatCard').hidden = isBatch || isSinglePsd;
+        $('lblExportPrimaryBtn').textContent = isBatch
+          ? `Exportar capítulo (${pageCount} págs .ZIP)`
+          : (isSinglePsd ? 'Descargar .PSD' : 'Descargar imagen');
       }
 
-      function openExportModal(scope = 'single', batchContent = 'images') {
+      function openExportModal(scope = 'single', batchContent = 'images', singleFormat = null) {
         if (!state.pages.length) { showToast('Carga al menos una imagen para exportar.', 'warn'); return; }
         state.exportScope = scope === 'batch' ? 'batch' : 'single';
         if (batchContent) $('selBatchContent').value = batchContent;
+        if (singleFormat) $('selExportFormat').value = singleFormat;
+        else if (state.exportScope === 'single' && $('selExportFormat').value === 'application/x-photoshop') {
+          $('selExportFormat').value = 'image/jpeg';
+        }
         $('rngExportQuality').value = state.jpgQuality;
-        const defaultChap = (state.chapterName || state.imageName.replace(/\.[^.]+$/, '') || 'capitulo_zumi')
+        if ($('inpSingleExportName')) {
+          $('inpSingleExportName').value = sanitizeExportStem((state.imageName || 'pagina').replace(/\.[^.]+$/, ''), 'pagina');
+        }
+        const defaultChap = (state.chapterName || state.imageName.replace(/\.[^.]+$/, '') || 'capitulo')
           .replace(/[^a-zA-Z0-9_\-áéíóúÁÉÍÓÚñÑ ]+/g, '_')
           .trim()
-          .replace(/\s+/g, '_');
+          .replace(/\s+/g, '_') || 'capitulo';
         if (!$('inpBatchChapterName').value.trim() || state.chapterName) {
-          $('inpBatchChapterName').value = defaultChap.endsWith('_zumi') ? defaultChap : `${defaultChap}_zumi`;
+          $('inpBatchChapterName').value = defaultChap;
         }
         $('batchExportProgressWrap').hidden = true;
         $('batchExportProgressFill').style.width = '0%';
         $('exportModal').classList.add('open');
         syncExportModalUI();
-        if (state.exportScope === 'single') refreshExportEstimate();
+        if (state.exportScope === 'single' && $('selExportFormat').value !== 'application/x-photoshop') {
+          refreshExportEstimate();
+        }
       }
 
       async function runBatchChapterZipExport() {
@@ -6916,15 +7344,16 @@
           showToast('ag-psd requiere conexión a internet para exportar .PSD en lote.', 'error');
           return;
         }
-        const mime = $('selExportFormat').value;
+        const rawMime = $('selExportFormat').value;
+        const mime = rawMime === 'application/x-photoshop' ? 'image/jpeg' : rawMime;
         const maxW = Number($('selExportResize').value) || 0;
         const q = Number($('rngExportQuality').value) || 85;
         const useTarget = $('chkTargetMaxKb').checked;
         const targetKb = Number($('inpTargetMaxKb').value) || 250;
         const ext = mime === 'image/webp' ? 'webp' : mime === 'image/png' ? 'png' : 'jpg';
         const autoWm = $('chkBatchAutoWm').checked;
-        const rawZipName = ($('inpBatchChapterName').value || state.chapterName || 'capitulo_zumi')
-          .trim().replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'capitulo_zumi';
+        const rawZipName = ($('inpBatchChapterName').value || state.chapterName || 'capitulo')
+          .trim().replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]+/g, '_') || 'capitulo';
 
         state.batchExportBusy = true;
         $('btnDownloadOptimized').disabled = true;
@@ -6983,10 +7412,12 @@
           updateProg(`Empaquetando ${entries.length} archivos en .ZIP…`);
           await new Promise(r => setTimeout(r, 0));
           const zipBlob = buildZipBlob(entries);
-          downloadBlob(zipBlob, `${rawZipName}.zip`);
           $('exportModal').classList.remove('open');
           if (autoWm) { syncAllUI(); render(); scheduleSessionAutoSave(); }
-          showToast(`Capítulo exportado: ${rawZipName}.zip (${entries.length} archivos · ${formatBytes(zipBlob.size)}).`, 'success');
+          const dl = await downloadBlob(zipBlob, `${rawZipName}.zip`);
+          if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+            showToast(`Capítulo exportado: ${rawZipName}.zip (${entries.length} archivos · ${formatBytes(zipBlob.size)}).`, 'success');
+          }
         } catch (err) {
           showToast('Error al exportar capítulo .ZIP: ' + (err.message || err), 'error');
         } finally {
@@ -7263,7 +7694,7 @@
         await refreshSavedSessionIndicators(true);
       }
 
-      function saveProjectJson() {
+      async function saveProjectJson() {
         saveActivePageState();
         const pagesSnap = state.pages.map(pg => ({
           id: pg.id,
@@ -7289,15 +7720,142 @@
           pages: pagesSnap
         };
         const baseName = (state.chapterName || state.imageName || 'capitulo').replace(/\.[^.]+$/, '');
-        downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), `${baseName}.zumi.json`);
-        showToast(`Proyecto .zumi.json guardado (${Math.max(1, pagesSnap.length)} pág${pagesSnap.length === 1 ? '' : 's'}).`, 'success');
+        const dl = await downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), `${baseName}.zumi.json`);
+        if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+          showToast(`Proyecto .zumi.json guardado (${Math.max(1, pagesSnap.length)} pág${pagesSnap.length === 1 ? '' : 's'}).`, 'success');
+        }
       }
 
-      function downloadBlob(blob, filename) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = filename;
-        document.body.appendChild(a); a.click();
-        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 300);
+      function isMobileOrTabletDevice() {
+        const ua = navigator.userAgent || '';
+        return /Android|iPhone|iPad|iPod|Mobile|Tablet|WebView|wv\)/i.test(ua)
+          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+
+      function guessMimeFromFilename(filename, fallback = 'application/octet-stream') {
+        const low = String(filename || '').toLowerCase();
+        if (low.endsWith('.jpg') || low.endsWith('.jpeg')) return 'image/jpeg';
+        if (low.endsWith('.webp')) return 'image/webp';
+        if (low.endsWith('.png')) return 'image/png';
+        if (low.endsWith('.zip')) return 'application/zip';
+        if (low.endsWith('.json')) return 'application/json';
+        return fallback;
+      }
+
+      function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(reader.error || new Error('No se pudo leer el archivo'));
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      function triggerAnchorDownload(blob, filename, preferDataUrl = false) {
+        const runWithBlobUrl = () => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 60000);
+        };
+        if (preferDataUrl && blob.size <= 15 * 1024 * 1024) {
+          blobToDataUrl(blob).then((dataUrl) => {
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = filename;
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => a.remove(), 5000);
+          }).catch(runWithBlobUrl);
+          return;
+        }
+        runWithBlobUrl();
+      }
+
+      let activeMobileDl = null;
+      function closeMobileDownloadModal() {
+        if ($('mobileDownloadModal')) $('mobileDownloadModal').classList.remove('open');
+        activeMobileDl = null;
+      }
+
+      async function openMobileDownloadModal(blob, filename) {
+        activeMobileDl = { blob, filename };
+        const inp = $('inpMobileDlFilename');
+        const lblSize = $('lblMobileDlSize');
+        const prevWrap = $('mobileDlPreviewWrap');
+        const prevImg = $('imgMobileDlPreview');
+        const btnShare = $('btnMobileDlShare');
+        if (inp) inp.value = filename;
+        if (lblSize) lblSize.textContent = `(${formatBytes(blob.size)})`;
+
+        const mime = blob.type || guessMimeFromFilename(filename);
+        const isImg = mime.startsWith('image/');
+        if (prevWrap && prevImg) {
+          if (isImg && blob.size <= 20 * 1024 * 1024) {
+            try {
+              prevImg.src = await blobToDataUrl(blob);
+              prevWrap.hidden = false;
+            } catch (_) { prevWrap.hidden = true; }
+          } else {
+            prevWrap.hidden = true;
+            prevImg.removeAttribute('src');
+          }
+        }
+        if (btnShare) {
+          let canShareFiles = false;
+          try {
+            if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+              const probe = new File([blob], filename, { type: mime });
+              canShareFiles = navigator.canShare({ files: [probe] });
+            }
+          } catch (_) { canShareFiles = false; }
+          btnShare.hidden = !canShareFiles;
+        }
+        if ($('mobileDownloadModal')) $('mobileDownloadModal').classList.add('open');
+      }
+
+      async function downloadBlob(blob, filename) {
+        const safeName = String(filename || 'archivo').replace(/[\\/:*?"<>|]+/g, '_');
+        const mime = blob.type || guessMimeFromFilename(safeName);
+
+        // 1. Optional native host bridge (Zumi OCR Tauri Android / Desktop if host handles 'zumi-typer-download')
+        if (isMobileOrTabletDevice() && typeof window.__zumiHostDownload === 'function') {
+          try {
+            const hostOk = await window.__zumiHostDownload(blob, safeName, mime);
+            if (hostOk) return { status: 'host_saved', filename: safeName };
+          } catch (_) {}
+        }
+
+        // 2. Desktop (PC): instant direct download with safe 60s blob lifetime
+        if (!isMobileOrTabletDevice()) {
+          triggerAnchorDownload(blob, safeName, false);
+          return { status: 'downloaded', filename: safeName };
+        }
+
+        // 3. Mobile / Tablet: try native OS Share/Save sheet first (works in Android Chrome, Edge, iOS Safari, modern WebViews)
+        try {
+          if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+            const fileObj = new File([blob], safeName, { type: mime });
+            if (navigator.canShare({ files: [fileObj] })) {
+              await navigator.share({ files: [fileObj], title: safeName });
+              return { status: 'shared', filename: safeName };
+            }
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            return { status: 'cancelled', filename: safeName };
+          }
+          // Gesture expired (e.g., slow batch ZIP) or WebView blocked share -> fall through to modal
+        }
+
+        // 4. Mobile / Tablet fallback modal (fresh-gesture Share + data: URL download + long-press preview)
+        await openMobileDownloadModal(blob, safeName);
+        return { status: 'modal', filename: safeName };
       }
 
       // ============================================================
@@ -7459,6 +8017,9 @@
         }
         if ($('lblBottomBarMenuState')) {
           $('lblBottomBarMenuState').textContent = state.showBottomBar !== false ? '✓' : 'Oculta';
+        }
+        if ($('lblHyphenationMenuState')) {
+          $('lblHyphenationMenuState').textContent = state.autoHyphenate !== false ? '✓' : 'Desactivada';
         }
         renderBottomQuickStylesBar();
 
@@ -8051,7 +8612,7 @@
           const layer = state.layers[i];
           const el = document.createElement('div');
           const isWm = isWatermarkLayer(layer);
-          el.className = 'layer-item' + (layer.id === state.selectedLayerId ? ' selected' : '') + (layer.locked ? ' locked-row' : '');
+          el.className = 'layer-item' + (layer.id === state.selectedLayerId ? ' selected' : '') + (layer.locked ? ' locked-row' : '') + (!layer.visible ? ' hidden-row' : '');
           el.dataset.layerId = layer.id;
           const modeTag = isWm
             ? (layer.wmKind === 'banner' ? `Banner · ${Math.round(layer.wmOpacity ?? 88)}%` : `Logo · ${Math.round(layer.wmOpacity ?? 88)}%`)
@@ -8059,28 +8620,23 @@
           const fxBadge = (!isWm && layer.style.fx && (layer.style.fx.gradEnabled || layer.style.fx.patternEnabled || layer.style.fx.shadowEnabled || layer.style.fx.glowEnabled)) ? ' · fx' : '';
           const warpBadge = (!isWm && layer.style.warp && layer.style.warp.type !== 'none') ? ' · warp' : '';
           const thumbText = isWm ? (layer.wmKind === 'banner' ? 'BN' : 'LG') : (layer.perspectiveEnabled ? '4P' : 'T');
-          const lockCls = layer.locked ? ' is-active is-locked' : '';
-          const visCls = !layer.visible ? ' is-active is-hidden-state' : '';
+          let statusBadges = '';
+          if (layer.locked || !layer.visible) {
+            statusBadges = `<div class="layer-status-badges">` +
+              (layer.locked ? `<span class="layer-status-badge is-locked"><i data-lucide="lock" width="10" height="10"></i></span>` : '') +
+              (!layer.visible ? `<span class="layer-status-badge"><i data-lucide="eye-off" width="10" height="10"></i></span>` : '') +
+              `</div>`;
+          }
           el.innerHTML = `
             <div class="layer-thumb" style="${(layer.perspectiveEnabled || isWm) ? 'color:var(--pink);' : ''}">${thumbText}</div>
             <div class="layer-info">
               <div class="layer-name">${escapeHtml(layer.text)}</div>
               <div class="layer-sub">${modeTag}${fxBadge}${warpBadge}</div>
             </div>
-            <div class="layer-btns">
-              <button class="layer-mini-btn${lockCls}" data-act="lock" title="${layer.locked ? 'Desbloquear capa' : 'Bloquear capa'}"><i data-lucide="${layer.locked ? 'lock' : 'unlock'}" width="11" height="11"></i></button>
-              <button class="layer-mini-btn${visCls}" data-act="vis" title="${layer.visible ? 'Ocultar capa' : 'Mostrar capa'}"><i data-lucide="${layer.visible ? 'eye' : 'eye-off'}" width="11" height="11"></i></button>
-            </div>
+            ${statusBadges}
           `;
-          el.addEventListener('click', (e) => {
+          el.addEventListener('click', () => {
             if (suppressNextLayerClick) { suppressNextLayerClick = false; return; }
-            const btn = e.target.closest('button[data-act]');
-            if (btn) {
-              e.stopPropagation();
-              if (btn.dataset.act === 'lock') { layer.locked = !layer.locked; pushHistory(layer.locked ? 'Bloquear capa' : 'Desbloquear capa'); }
-              else if (btn.dataset.act === 'vis') { layer.visible = !layer.visible; pushHistory(layer.visible ? 'Mostrar capa' : 'Ocultar capa'); }
-              syncAllUI(); render(); return;
-            }
             state.selectedLayerId = layer.id;
             if (layer.lineIndex !== null && layer.lineIndex < state.scriptLines.length) state.activeLineIndex = layer.lineIndex;
             syncAllUI(); render();
@@ -8095,6 +8651,23 @@
           container.appendChild(bgEl);
         }
         const selIdx = state.layers.findIndex(l => l.id === state.selectedLayerId);
+        const selLayer = selIdx >= 0 ? state.layers[selIdx] : null;
+        if ($('btnLayerVis')) {
+          const bVis = $('btnLayerVis');
+          bVis.disabled = !selLayer;
+          const isHidden = !!(selLayer && !selLayer.visible);
+          bVis.classList.toggle('is-active', isHidden);
+          bVis.setAttribute('data-tip', isHidden ? 'Mostrar capa seleccionada' : 'Ocultar capa seleccionada');
+          bVis.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" width="12" height="12"></i>`;
+        }
+        if ($('btnLayerLock')) {
+          const bLock = $('btnLayerLock');
+          bLock.disabled = !selLayer;
+          const isLocked = !!(selLayer && selLayer.locked);
+          bLock.classList.toggle('is-active', isLocked);
+          bLock.setAttribute('data-tip', isLocked ? 'Desbloquear capa seleccionada' : 'Bloquear capa seleccionada');
+          bLock.innerHTML = `<i data-lucide="${isLocked ? 'lock' : 'unlock'}" width="12" height="12"></i>`;
+        }
         if ($('btnLayerDuplicate')) $('btnLayerDuplicate').disabled = selIdx < 0;
         if ($('btnLayersFooterDel')) $('btnLayersFooterDel').disabled = selIdx < 0;
         if ($('btnClearLayers')) $('btnClearLayers').disabled = state.layers.length === 0;
@@ -9204,10 +9777,12 @@
         e.target.value = '';
       });
 
-      $('btnExportFxAsl').addEventListener('click', () => {
+      $('btnExportFxAsl').addEventListener('click', async () => {
         const bytes = buildPhotopeaAslBinary(state.fxAslPresets);
-        downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), 'zumi_efectos_capa.asl');
-        showToast(`Biblioteca .ASL exportada (${state.fxAslPresets.length} combinaciones de efectos).`, 'success');
+        const dl = await downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), 'efectos_capa.asl');
+        if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+          showToast(`Biblioteca .ASL exportada (${state.fxAslPresets.length} combinaciones de efectos).`, 'success');
+        }
       });
 
       $('btnFxGradToggle').addEventListener('click', () => updateFxProp('gradEnabled', !getEditableStyleTarget().fx.gradEnabled, 'Degradado'));
@@ -9443,6 +10018,19 @@
         try { localStorage.setItem('zumi_typer_show_bottom_bar_v1', String(state.showBottomBar)); } catch (_) {}
         syncToolbarUI();
       });
+
+      $('btnMenuToggleHyphenation').addEventListener('click', () => {
+        closeAllMenus();
+        state.autoHyphenate = !state.autoHyphenate;
+        try { localStorage.setItem('zumi_typer_hyphenation_v1', String(state.autoHyphenate)); } catch (_) {}
+        state.layers.forEach(l => {
+          if (!isWatermarkLayer(l)) computeLayerLayout(l, false);
+        });
+        syncAllUI();
+        render();
+        scheduleSessionAutoSave();
+        showToast(state.autoHyphenate ? 'Separación silábica (-) activada.' : 'Separación silábica (-) desactivada.', 'info');
+      });
       if ($('textToolModeBar')) {
         $('textToolModeBar').addEventListener('wheel', (e) => {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -9545,6 +10133,20 @@
         showToast('Capa duplicada.', 'success');
       }
 
+      $('btnLayerVis').addEventListener('click', () => {
+        const sel = getSelectedLayer();
+        if (!sel) return;
+        sel.visible = !sel.visible;
+        pushHistory(sel.visible ? 'Mostrar capa' : 'Ocultar capa');
+        syncAllUI(); render();
+      });
+      $('btnLayerLock').addEventListener('click', () => {
+        const sel = getSelectedLayer();
+        if (!sel) return;
+        sel.locked = !sel.locked;
+        pushHistory(sel.locked ? 'Bloquear capa' : 'Desbloquear capa');
+        syncAllUI(); render();
+      });
       $('btnLayerDuplicate').addEventListener('click', () => duplicateSelectedLayerAction());
 
       // Smooth drag-to-reorder layers (works with mouse, stylus, and touch via Pointer Events)
@@ -10335,7 +10937,7 @@
       });
 
       // Import / Export Watermarks JSON (100% compatible with Zumi_Typer_Photopea.html!)
-      $('btnExportWmJson').addEventListener('click', () => {
+      $('btnExportWmJson').addEventListener('click', async () => {
         const all = [...state.wmLibrary.banners, ...state.wmLibrary.logos];
         if (!all.length) { showToast('No hay marcas cargadas para exportar.', 'warn'); return; }
         const payload = {
@@ -10344,8 +10946,10 @@
           bannerSide: state.wmLibrary.bannerSide,
           items: all.map(a => ({ id: a.id, name: a.name, kind: a.kind, scale: a.scale, mime: 'image/png', data: a.dataUrl.replace(/^data:[^;]+;base64,/, '') }))
         };
-        downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'Mis_Marcas_de_Agua_Zumi_Typer.json');
-        showToast(`Exportadas ${all.length} marcas (compatible con tu Zumi Typer anterior).`, 'success');
+        const dl = await downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'Mis_Marcas_de_Agua.json');
+        if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+          showToast(`Exportadas ${all.length} marcas de agua.`, 'success');
+        }
       });
       $('btnImportWmJson').addEventListener('click', () => $('fileWmJsonImport').click());
       $('fileWmJsonImport').addEventListener('change', async (e) => {
@@ -10805,18 +11409,22 @@
       $('btnCloseExportStylesModal').addEventListener('click', closeExportStylesModal);
       $('btnCancelExportStylesModal').addEventListener('click', closeExportStylesModal);
 
-      $('btnExportStylesAsl').addEventListener('click', () => {
+      $('btnExportStylesAsl').addEventListener('click', async () => {
         const bytes = buildPhotopeaAslBinary(state.styles);
-        downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), 'zumi_typer_estilos.asl');
         closeExportStylesModal();
-        showToast(`Biblioteca .ASL exportada (${state.styles.length} estilos listos para Photopea / Photoshop).`, 'success');
+        const dl = await downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), 'estilos.asl');
+        if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+          showToast(`Biblioteca .ASL exportada (${state.styles.length} estilos listos para Photopea / Photoshop).`, 'success');
+        }
       });
 
-      $('btnExportStylesJson').addEventListener('click', () => {
+      $('btnExportStylesJson').addEventListener('click', async () => {
         const payload = { app: 'ZumiTyperStyles', version: 3, folders: state.styleFolders, styles: state.styles };
-        downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'zumi_typer_estilos.json');
         closeExportStylesModal();
-        showToast(`Biblioteca JSON exportada (${state.styleFolders.length} carpetas, ${state.styles.length} estilos).`, 'success');
+        const dl = await downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'estilos.json');
+        if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
+          showToast(`Biblioteca JSON exportada (${state.styleFolders.length} carpetas, ${state.styles.length} estilos).`, 'success');
+        }
       });
 
       // Other standard controls (Tolerance, Quality, Offsets, Fonts, JSON OCR, Lossy Export, PSD, Shortcuts)
@@ -11118,7 +11726,10 @@
       $('btnExportScopeSingle').addEventListener('click', () => { state.exportScope = 'single'; syncExportModalUI(); refreshExportEstimate(); });
       $('btnExportScopeBatch').addEventListener('click', () => { state.exportScope = 'batch'; syncExportModalUI(); });
       $('selBatchContent').addEventListener('change', syncExportModalUI);
-      $('selExportFormat').addEventListener('change', () => { if (state.exportScope === 'single') refreshExportEstimate(); });
+      $('selExportFormat').addEventListener('change', () => {
+        syncExportModalUI();
+        if (state.exportScope === 'single' && $('selExportFormat').value !== 'application/x-photoshop') refreshExportEstimate();
+      });
       $('selExportResize').addEventListener('change', () => { if (state.exportScope === 'single') refreshExportEstimate(); });
       $('rngExportQuality').addEventListener('input', (e) => {
         state.jpgQuality = Number(e.target.value); $('lblExportQuality').textContent = `${state.jpgQuality}%`;
@@ -11147,7 +11758,38 @@
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); closeInlineEditor(true); }
       });
 
-      $('btnExportPsd').addEventListener('click', exportPsd);
+      $('btnExportPsd').addEventListener('click', () => { closeAllMenus(); openExportModal('single', 'psd', 'application/x-photoshop'); });
+
+      if ($('btnCloseMobileDlModal')) $('btnCloseMobileDlModal').addEventListener('click', closeMobileDownloadModal);
+      if ($('mobileDownloadModal')) {
+        $('mobileDownloadModal').addEventListener('click', (e) => {
+          if (e.target === $('mobileDownloadModal')) closeMobileDownloadModal();
+        });
+      }
+      if ($('btnMobileDlShare')) {
+        $('btnMobileDlShare').addEventListener('click', async () => {
+          if (!activeMobileDl) return;
+          const finalName = String($('inpMobileDlFilename')?.value || activeMobileDl.filename).trim().replace(/[\\/:*?"<>|]+/g, '_') || activeMobileDl.filename;
+          const mime = activeMobileDl.blob.type || guessMimeFromFilename(finalName);
+          try {
+            const fileObj = new File([activeMobileDl.blob], finalName, { type: mime });
+            await navigator.share({ files: [fileObj], title: finalName });
+            closeMobileDownloadModal();
+            showToast(`Archivo listo: ${finalName}`, 'success');
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            showToast('No se pudo abrir el menú de compartir. Prueba «Descargar directo».', 'warn');
+          }
+        });
+      }
+      if ($('btnMobileDlDirect')) {
+        $('btnMobileDlDirect').addEventListener('click', () => {
+          if (!activeMobileDl) return;
+          const finalName = String($('inpMobileDlFilename')?.value || activeMobileDl.filename).trim().replace(/[\\/:*?"<>|]+/g, '_') || activeMobileDl.filename;
+          triggerAnchorDownload(activeMobileDl.blob, finalName, true);
+          showToast(`Descarga iniciada: ${finalName}`, 'info');
+        });
+      }
       $('btnSaveProject').addEventListener('click', saveProjectJson);
       function syncPanelToggleButtons() {
         const ws = $('mainWorkspace');
@@ -11731,6 +12373,39 @@
         }
         if (!token || !hostWin) return;
 
+        // Optional native download bridge if host (Zumi OCR / Tauri Android) handles 'zumi-typer-download'
+        const pendingHostDownloads = new Map();
+        window.__zumiHostDownload = async (blob, filename, mimeType) => {
+          if (!hostWin || hostWin.closed) return false;
+          const requestId = uid('dl');
+          const buffer = await blob.arrayBuffer();
+          return new Promise((resolve) => {
+            const timer = setTimeout(() => {
+              pendingHostDownloads.delete(requestId);
+              resolve(false);
+            }, 350);
+            pendingHostDownloads.set(requestId, (ok) => {
+              clearTimeout(timer);
+              pendingHostDownloads.delete(requestId);
+              resolve(!!ok);
+            });
+            try {
+              hostWin.postMessage({
+                type: 'zumi-typer-download',
+                token,
+                requestId,
+                filename,
+                mimeType,
+                buffer
+              }, '*', [buffer]);
+            } catch (_) {
+              clearTimeout(timer);
+              pendingHostDownloads.delete(requestId);
+              resolve(false);
+            }
+          });
+        };
+
         // Show live bridge badge & prefix sync buttons
         if ($('badgeZumiOcrLink')) $('badgeZumiOcrLink').hidden = false;
         if ($('btnSyncPrefixesOcr')) $('btnSyncPrefixesOcr').hidden = false;
@@ -11795,6 +12470,12 @@
         window.addEventListener('message', async (ev) => {
           if (ev.source !== hostWin || ev.data?.token !== token) return;
           const m = ev.data;
+
+          if (m.type === 'zumi-typer-download-result' && m.requestId && pendingHostDownloads.has(m.requestId)) {
+            const cb = pendingHostDownloads.get(m.requestId);
+            cb(!!m.ok);
+            return;
+          }
 
           if (m.type === 'zumi-typer-prefixes-result') {
             showToast(m.ok ? 'Prefijos actualizados en Zumi OCR.' : (m.error || 'No se pudieron actualizar los prefijos en Zumi OCR.'), m.ok ? 'success' : 'error');
