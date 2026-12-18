@@ -1024,6 +1024,33 @@
       opacity: 1;
       transform: translateY(0);
     }
+    .layer-ctx-menu {
+      position: fixed;
+      z-index: 9500;
+      min-width: 205px;
+      background: #1f1f26;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-pop);
+      padding: 4px;
+      display: none;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .layer-ctx-menu.open { display: flex; }
+    .layer-ctx-item {
+      width: 100%; height: 27px; padding: 0 8px;
+      border: none; border-radius: 4px; background: transparent;
+      color: var(--text-main); font-family: inherit; font-size: 11.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left;
+    }
+    .layer-ctx-item:hover:not(:disabled) { background: var(--bg-hover); }
+    .layer-ctx-item:disabled { opacity: 0.38; cursor: default; }
+    .layer-ctx-item.danger:hover:not(:disabled) { background: rgba(240, 101, 117, 0.16); color: #ff8b99; }
+    .layer-ctx-left { display: inline-flex; align-items: center; gap: 7px; }
+    .layer-ctx-kbd { font-size: 10px; color: var(--text-dim); }
+    .layer-ctx-sep { height: 1px; background: var(--border); margin: 3px 4px; }
     .layer-mini-btn.is-locked { color: #d8b4fe; }
     .layer-mini-btn.is-hidden-state { color: var(--text-dim); }
     .layer-item.locked-row .layer-name { color: var(--text-secondary); }
@@ -1944,6 +1971,19 @@
             <button class="menu-action" id="btnRedo" type="button" disabled>
               <span class="menu-action-left"><i data-lucide="redo-2" width="13" height="13"></i> Rehacer</span>
               <span class="menu-shortcut">Ctrl+Y</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button class="menu-action" id="btnMenuCopyLayers" type="button">
+              <span class="menu-action-left"><i data-lucide="copy" width="13" height="13"></i> Copiar capa(s)</span>
+              <span class="menu-shortcut">Ctrl+C</span>
+            </button>
+            <button class="menu-action" id="btnMenuPasteLayers" type="button">
+              <span class="menu-action-left"><i data-lucide="clipboard-paste" width="13" height="13"></i> Pegar capa(s)</span>
+              <span class="menu-shortcut">Ctrl+V</span>
+            </button>
+            <button class="menu-action" id="btnMenuDuplicateInto" type="button">
+              <span class="menu-action-left"><i data-lucide="files" width="13" height="13"></i> Duplicar capa(s) en…</span>
+              <span class="menu-shortcut"></span>
             </button>
             <div class="menu-sep"></div>
             <button class="menu-action" id="btnMenuRecenter" type="button">
@@ -3375,6 +3415,66 @@
   <div class="toast-stack" id="toastStack"></div>
 
   <div class="studio-tooltip" id="studioTooltip" role="tooltip" hidden></div>
+
+  <!-- CONTEXT MENU: CAPAS (RIGHT-CLICK LIKE PHOTOPEA / PHOTOSHOP) -->
+  <div class="layer-ctx-menu" id="layerContextMenu" role="menu">
+    <button class="layer-ctx-item" id="ctxLayerDuplicate" type="button">
+      <span class="layer-ctx-left"><i data-lucide="copy" width="12" height="12"></i> Duplicar capa(s)</span>
+      <span class="layer-ctx-kbd">Ctrl+J</span>
+    </button>
+    <button class="layer-ctx-item" id="ctxLayerDupInto" type="button">
+      <span class="layer-ctx-left"><i data-lucide="files" width="12" height="12"></i> Duplicar en…</span>
+      <span class="layer-ctx-kbd"></span>
+    </button>
+    <div class="layer-ctx-sep"></div>
+    <button class="layer-ctx-item" id="ctxLayerCopy" type="button">
+      <span class="layer-ctx-left"><i data-lucide="clipboard-copy" width="12" height="12"></i> Copiar capa(s)</span>
+      <span class="layer-ctx-kbd">Ctrl+C</span>
+    </button>
+    <button class="layer-ctx-item" id="ctxLayerPaste" type="button">
+      <span class="layer-ctx-left"><i data-lucide="clipboard-paste" width="12" height="12"></i> Pegar capa(s) aquí</span>
+      <span class="layer-ctx-kbd">Ctrl+V</span>
+    </button>
+    <div class="layer-ctx-sep"></div>
+    <button class="layer-ctx-item" id="ctxLayerVis" type="button">
+      <span class="layer-ctx-left"><i data-lucide="eye" width="12" height="12"></i> <span id="lblCtxLayerVis">Ocultar / Mostrar</span></span>
+      <span class="layer-ctx-kbd"></span>
+    </button>
+    <button class="layer-ctx-item" id="ctxLayerLock" type="button">
+      <span class="layer-ctx-left"><i data-lucide="lock" width="12" height="12"></i> <span id="lblCtxLayerLock">Bloquear / Desbloquear</span></span>
+      <span class="layer-ctx-kbd"></span>
+    </button>
+    <div class="layer-ctx-sep"></div>
+    <button class="layer-ctx-item danger" id="ctxLayerDelete" type="button">
+      <span class="layer-ctx-left"><i data-lucide="trash-2" width="12" height="12"></i> Eliminar capa(s)</span>
+      <span class="layer-ctx-kbd">Supr</span>
+    </button>
+  </div>
+
+  <!-- MODAL: DUPLICATE SELECTED LAYERS INTO ANOTHER PAGE -->
+  <div class="modal-backdrop" id="duplicateIntoModal">
+    <div class="modal-card" style="max-width:390px;">
+      <div class="modal-header">
+        <span>Duplicar en otra página</span>
+        <button class="btn btn-ghost btn-icon" id="btnCloseDupIntoModal"><i data-lucide="x" width="16" height="16"></i></button>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <div style="font-size:11.5px;color:var(--text-secondary);" id="lblDupIntoSummary">1 capa seleccionada</div>
+        <div class="prop-field">
+          <label for="selDupIntoPage">Página de destino</label>
+          <select id="selDupIntoPage"></select>
+        </div>
+        <label style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-secondary);cursor:pointer;">
+          <input type="checkbox" id="chkDupIntoSwitch" checked>
+          <span>Ir a la página de destino al duplicar</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelDupIntoModal" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnConfirmDupInto" type="button"><i data-lucide="files" width="13" height="13"></i> Duplicar ahí</button>
+      </div>
+    </div>
+  </div>
   <script>
     (function () {
       'use strict';
@@ -3816,6 +3916,8 @@
         fxTab: 'gradient',
 
         selectedLayerId: null,
+        selectedLayerIds: [],
+        layerClipboard: [],
         isPanning: false,
         spacePressed: false,
         dragStart: null,
@@ -4285,6 +4387,10 @@
         state.history = pg.history || [];
         state.historyIndex = pg.historyIndex ?? -1;
         state.selectedLayerId = state.layers[0] ? state.layers[0].id : null;
+        state.selectedLayerIds = state.selectedLayerId ? [state.selectedLayerId] : [];
+        for (const l of state.layers) {
+          if (!isWatermarkLayer(l) && (!l.layout || !l.renderCache)) computeLayerLayout(l, false);
+        }
         if ($('emptyCanvasOverlay')) $('emptyCanvasOverlay').classList.remove('visible');
 
         // Jump Typer active line to the first line belonging to this page
@@ -6781,6 +6887,17 @@
               });
             }
             ctx.restore();
+          } else if (isLayerSelected(layer.id) && layer.visible) {
+            const b = getLayerVisualBounds(layer);
+            const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+            const rot = ((layer.transform && layer.transform.rotation) || 0) * Math.PI / 180;
+            ctx.save();
+            ctx.translate(cx, cy); if (rot) ctx.rotate(rot);
+            ctx.strokeStyle = 'rgba(168, 130, 255, 0.85)';
+            ctx.lineWidth = 1.6 / state.zoom;
+            ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
+            ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+            ctx.restore();
           }
         }
 
@@ -8347,6 +8464,21 @@
       // UI SYNCHRONIZATION
       // ============================================================
       function getSelectedLayer() { return state.layers.find(l => l.id === state.selectedLayerId) || null; }
+      function getSelectedLayers() {
+        const idSet = new Set(Array.isArray(state.selectedLayerIds) ? state.selectedLayerIds : []);
+        if (state.selectedLayerId) idSet.add(state.selectedLayerId);
+        const list = state.layers.filter(l => idSet.has(l.id));
+        return list;
+      }
+      function isLayerSelected(id) {
+        if (!id) return false;
+        if (id === state.selectedLayerId) return true;
+        return Array.isArray(state.selectedLayerIds) && state.selectedLayerIds.includes(id);
+      }
+      function setSingleSelectedLayer(id) {
+        state.selectedLayerId = id || null;
+        state.selectedLayerIds = id ? [id] : [];
+      }
       function getSelectedTextLayer() { const sel = getSelectedLayer(); return (sel && !isWatermarkLayer(sel)) ? sel : null; }
       function getEditableStyleTarget() { const sel = getSelectedTextLayer(); return sel ? sel.style : state.toolStyle; }
 
@@ -9055,14 +9187,17 @@
 
       function renderLayersUI() {
         const container = $('layersContainer');
-        $('lblLayerCount').textContent = String(state.layers.length + (state.bgCanvas ? 1 : 0));
+        const selListNow = getSelectedLayers();
+        const totalCount = state.layers.length + (state.bgCanvas ? 1 : 0);
+        $('lblLayerCount').textContent = selListNow.length > 1 ? `${totalCount} · ${selListNow.length} sel.` : String(totalCount);
         container.innerHTML = '';
 
         for (let i = state.layers.length - 1; i >= 0; i--) {
           const layer = state.layers[i];
           const el = document.createElement('div');
           const isWm = isWatermarkLayer(layer);
-          el.className = 'layer-item' + (layer.id === state.selectedLayerId ? ' selected' : '') + (layer.locked ? ' locked-row' : '') + (!layer.visible ? ' hidden-row' : '');
+          const isSel = isLayerSelected(layer.id);
+          el.className = 'layer-item' + (isSel ? ' selected' : '') + (layer.locked ? ' locked-row' : '') + (!layer.visible ? ' hidden-row' : '');
           el.dataset.layerId = layer.id;
           const modeTag = isWm
             ? (layer.wmKind === 'banner' ? `Banner · ${Math.round(layer.wmOpacity ?? 88)}%` : `Logo · ${Math.round(layer.wmOpacity ?? 88)}%`)
@@ -9085,11 +9220,42 @@
             </div>
             ${statusBadges}
           `;
-          el.addEventListener('click', () => {
+          el.addEventListener('click', (e) => {
             if (suppressNextLayerClick) { suppressNextLayerClick = false; return; }
-            state.selectedLayerId = layer.id;
+            if (e.shiftKey && state.selectedLayerId) {
+              const anchorIdx = state.layers.findIndex(l => l.id === state.selectedLayerId);
+              const curIdx = state.layers.findIndex(l => l.id === layer.id);
+              if (anchorIdx >= 0 && curIdx >= 0) {
+                const lo = Math.min(anchorIdx, curIdx), hi = Math.max(anchorIdx, curIdx);
+                state.selectedLayerIds = state.layers.slice(lo, hi + 1).map(l => l.id);
+              } else {
+                setSingleSelectedLayer(layer.id);
+              }
+            } else if (e.ctrlKey || e.metaKey) {
+              const curSet = new Set(getSelectedLayers().map(l => l.id));
+              if (curSet.has(layer.id)) {
+                curSet.delete(layer.id);
+                state.selectedLayerIds = Array.from(curSet);
+                state.selectedLayerId = state.selectedLayerIds[state.selectedLayerIds.length - 1] || null;
+              } else {
+                curSet.add(layer.id);
+                state.selectedLayerIds = Array.from(curSet);
+                state.selectedLayerId = layer.id;
+              }
+            } else {
+              setSingleSelectedLayer(layer.id);
+            }
             if (layer.lineIndex !== null && layer.lineIndex < state.scriptLines.length) state.activeLineIndex = layer.lineIndex;
             syncAllUI(); render();
+          });
+          el.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!isLayerSelected(layer.id)) {
+              setSingleSelectedLayer(layer.id);
+              syncAllUI(); render();
+            }
+            openLayerContextMenu(e.clientX, e.clientY);
           });
           container.appendChild(el);
         }
@@ -9419,8 +9585,24 @@
         const hit = hitTestLayer(pt.x, pt.y);
         // In Select (V) or Watermark (W) tools, clicking always selects/drags without pasting text!
         const nonPastingTool = state.activeTool === 'select' || state.activeTool === 'watermark';
-        if (hit && (nonPastingTool || isWatermarkLayer(hit) || !state.pasteMode || hit.id === state.selectedLayerId || e.altKey)) {
-          state.selectedLayerId = hit.id;
+        if (hit && (nonPastingTool || isWatermarkLayer(hit) || !state.pasteMode || isLayerSelected(hit.id) || e.altKey || e.shiftKey)) {
+          if (e.shiftKey) {
+            const curSet = new Set(getSelectedLayers().map(l => l.id));
+            if (curSet.has(hit.id) && curSet.size > 1) {
+              curSet.delete(hit.id);
+              state.selectedLayerIds = Array.from(curSet);
+              state.selectedLayerId = state.selectedLayerIds[state.selectedLayerIds.length - 1] || null;
+              syncAllUI(); render(); return;
+            } else {
+              curSet.add(hit.id);
+              state.selectedLayerIds = Array.from(curSet);
+              state.selectedLayerId = hit.id;
+            }
+          } else if (!isLayerSelected(hit.id)) {
+            setSingleSelectedLayer(hit.id);
+          } else {
+            state.selectedLayerId = hit.id;
+          }
           if (!isWatermarkLayer(hit) && hit.lineIndex !== null) state.activeLineIndex = hit.lineIndex;
           if (state.activeTool === 'perspective' && !isWatermarkLayer(hit) && !hit.perspectiveEnabled) {
             hit.mode = 'perspective'; hit.perspectiveEnabled = true;
@@ -9429,9 +9611,11 @@
           if (hit.locked) {
             showToast('Capa bloqueada: desbloquéala en el panel Capas para moverla.', 'info');
           } else {
+            const group = getSelectedLayers().filter(l => !l.locked);
             state.draggingLayer = {
               layer: hit, startX: pt.x, startY: pt.y,
               origOffX: hit.offsetX || 0, origOffY: hit.offsetY || 0,
+              group: group.map(l => ({ layer: l, origOffX: l.offsetX || 0, origOffY: l.offsetY || 0 })),
               moved: false, altClonePending: !!e.altKey, cloned: false
             };
           }
@@ -9651,7 +9835,15 @@
               }
             }
           }
-          state.draggingLayer.layer.offsetX = state.draggingLayer.origOffX + dx; state.draggingLayer.layer.offsetY = state.draggingLayer.origOffY + dy;
+          if (!state.draggingLayer.cloned && Array.isArray(state.draggingLayer.group) && state.draggingLayer.group.length > 1) {
+            for (const g of state.draggingLayer.group) {
+              g.layer.offsetX = g.origOffX + dx;
+              g.layer.offsetY = g.origOffY + dy;
+            }
+          } else {
+            state.draggingLayer.layer.offsetX = state.draggingLayer.origOffX + dx;
+            state.draggingLayer.layer.offsetY = state.draggingLayer.origOffY + dy;
+          }
           $('inpOffsetX').value = Math.round(state.draggingLayer.layer.offsetX); $('inpOffsetY').value = Math.round(state.draggingLayer.layer.offsetY);
           render(); return;
         }
@@ -10654,28 +10846,341 @@
       }
 
       function duplicateSelectedLayerAction() {
-        const sel = getSelectedLayer();
-        if (!sel) { showToast('Selecciona una capa para duplicar.', 'info'); return; }
-        cloneLayerForDuplicate(sel, 14, 14);
-        pushHistory('Duplicar capa');
+        const targets = getSelectedLayers();
+        if (!targets.length) { showToast('Selecciona al menos una capa para duplicar.', 'info'); return; }
+        const newIds = [];
+        for (const src of targets) {
+          const dup = cloneLayerForDuplicate(src, 14, 14);
+          if (dup) newIds.push(dup.id);
+        }
+        if (newIds.length) {
+          state.selectedLayerIds = newIds;
+          state.selectedLayerId = newIds[newIds.length - 1];
+        }
+        pushHistory(newIds.length > 1 ? `Duplicar ${newIds.length} capas` : 'Duplicar capa');
         syncAllUI(); render();
-        showToast('Capa duplicada.', 'success');
+        showToast(newIds.length > 1 ? `${newIds.length} capas duplicadas.` : 'Capa duplicada.', 'success');
       }
 
-      $('btnLayerVis').addEventListener('click', () => {
-        const sel = getSelectedLayer();
-        if (!sel) return;
-        sel.visible = !sel.visible;
-        pushHistory(sel.visible ? 'Mostrar capa' : 'Ocultar capa');
+      function toggleSelectedLayersVisibility() {
+        const targets = getSelectedLayers();
+        if (!targets.length) return;
+        const primary = getSelectedLayer() || targets[0];
+        const nextVis = !primary.visible;
+        targets.forEach(l => { l.visible = nextVis; });
+        pushHistory(nextVis ? 'Mostrar capa(s)' : 'Ocultar capa(s)');
         syncAllUI(); render();
-      });
-      $('btnLayerLock').addEventListener('click', () => {
-        const sel = getSelectedLayer();
-        if (!sel) return;
-        sel.locked = !sel.locked;
-        pushHistory(sel.locked ? 'Bloquear capa' : 'Desbloquear capa');
+      }
+
+      function toggleSelectedLayersLock() {
+        const targets = getSelectedLayers();
+        if (!targets.length) return;
+        const primary = getSelectedLayer() || targets[0];
+        const nextLock = !primary.locked;
+        targets.forEach(l => { l.locked = nextLock; });
+        pushHistory(nextLock ? 'Bloquear capa(s)' : 'Desbloquear capa(s)');
         syncAllUI(); render();
+      }
+
+      function snapshotLayerForTransfer(source) {
+        const b = getLayerVisualBounds(source);
+        const snap = {
+          kind: source.kind || 'text',
+          wmKind: source.wmKind || null,
+          assetId: source.assetId || null,
+          wmScale: source.wmScale ?? null,
+          wmOpacity: source.wmOpacity ?? null,
+          wmBlend: source.wmBlend || 'source-over',
+          text: source.text,
+          mode: source.mode,
+          seedX: source.seedX,
+          seedY: source.seedY,
+          x: source.x, y: source.y, w: source.w, h: source.h,
+          offsetX: source.offsetX || 0, offsetY: source.offsetY || 0,
+          ocrBox: source.ocrBox ? { ...source.ocrBox } : null,
+          manualWidth: source.manualWidth || null,
+          manualHeight: source.manualHeight || null,
+          visible: source.visible !== false,
+          perspectiveEnabled: !!source.perspectiveEnabled,
+          quad: source.quad ? source.quad.map(p => ({ ...p })) : null,
+          richSpans: Array.isArray(source.richSpans) && source.richSpans.length ? source.richSpans.map(sp => ({ ...sp })) : [],
+          transform: makeDefaultTransform(source.transform || {}),
+          style: cloneStyle(source.style),
+          _renderedFontSize: (source.layout && source.layout.fontSize) ? source.layout.fontSize : source.style.fontSize,
+          _visualBounds: { ...b }
+        };
+        return snap;
+      }
+
+      function materializeTransferredLayers(snaps, targetPageW, targetPageH, targetCenterX, targetCenterY, isDifferentPage) {
+        if (!Array.isArray(snaps) || !snaps.length) return [];
+        // Compute group bounding box from original visual bounds so relative positions stay 100% intact
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const sn of snaps) {
+          const b = sn._visualBounds || { x: sn.x || 0, y: sn.y || 0, w: sn.w || 60, h: sn.h || 30 };
+          if (b.x < minX) minX = b.x;
+          if (b.y < minY) minY = b.y;
+          if (b.x + b.w > maxX) maxX = b.x + b.w;
+          if (b.y + b.h > maxY) maxY = b.y + b.h;
+        }
+        const grpCx = isFinite(minX) ? (minX + maxX) / 2 : 0;
+        const grpCy = isFinite(minY) ? (minY + maxY) / 2 : 0;
+        let shiftX = 0, shiftY = 0;
+        if (targetCenterX !== null && targetCenterY !== null) {
+          shiftX = Math.round(targetCenterX - grpCx);
+          shiftY = Math.round(targetCenterY - grpCy);
+        } else if (isDifferentPage) {
+          // If group would fall outside destination page bounds, bring it safely inside
+          const outOfBounds = maxX < 10 || minX > targetPageW - 10 || maxY < 10 || minY > targetPageH - 10;
+          if (outOfBounds) {
+            shiftX = Math.round(targetPageW / 2 - grpCx);
+            shiftY = Math.round(Math.min(targetPageH / 2, 420) - grpCy);
+          }
+        } else {
+          shiftX = 16; shiftY = 16;
+        }
+
+        const created = [];
+        for (const sn of snaps) {
+          const isWm = sn.kind === 'watermark';
+          const st = cloneStyle(sn.style);
+          const vb = sn._visualBounds || { x: sn.x || 0, y: sn.y || 0, w: sn.w || 80, h: sn.h || 30 };
+          let nextMode = sn.mode;
+          let nextX = (sn.x || 0) + shiftX;
+          let nextY = (sn.y || 0) + shiftY;
+          let nextW = sn.w || vb.w;
+          let nextH = sn.h || vb.h;
+          let nextSeedX = (sn.seedX || (vb.x + vb.w / 2)) + shiftX;
+          let nextSeedY = (sn.seedY || (vb.y + vb.h / 2)) + shiftY;
+          let nextOffX = sn.offsetX || 0;
+          let nextOffY = sn.offsetY || 0;
+          let nextOcrBox = sn.ocrBox ? { ...sn.ocrBox, x: sn.ocrBox.x + shiftX, y: sn.ocrBox.y + shiftY } : null;
+          let nextQuad = sn.quad ? sn.quad.map(p => ({ x: p.x + shiftX, y: p.y + shiftY })) : null;
+
+          // On a different page, convert bubble layers to clean borderless box/floating so they never flood-fill unrelated artwork!
+          if (!isWm && isDifferentPage && nextMode === 'bubble') {
+            nextMode = 'narration';
+            st.boxBgEnabled = false;
+            st.autoFit = false;
+            st.fontSize = clamp(Math.round(sn._renderedFontSize || st.fontSize || 24), 4, 240);
+            nextX = vb.x + shiftX;
+            nextY = vb.y + shiftY;
+            nextW = Math.max(36, Math.round(vb.w + 18));
+            nextH = Math.max(24, Math.round(vb.h + 12));
+            nextOffX = 0;
+            nextOffY = 0;
+            nextOcrBox = null;
+          }
+
+          const layer = {
+            id: uid(isWm ? 'wm' : 'layer'),
+            kind: sn.kind || 'text',
+            wmKind: sn.wmKind || null,
+            assetId: sn.assetId || null,
+            wmScale: sn.wmScale ?? null,
+            wmOpacity: sn.wmOpacity ?? null,
+            wmBlend: sn.wmBlend || 'source-over',
+            lineIndex: null,
+            text: sn.text,
+            mode: nextMode,
+            seedX: nextSeedX,
+            seedY: nextSeedY,
+            x: nextX, y: nextY, w: nextW, h: nextH,
+            offsetX: nextOffX, offsetY: nextOffY,
+            ocrBox: nextOcrBox,
+            manualWidth: sn.manualWidth || null,
+            manualHeight: sn.manualHeight || null,
+            visible: sn.visible !== false,
+            locked: false,
+            perspectiveEnabled: !!sn.perspectiveEnabled,
+            quad: nextQuad,
+            richSpans: Array.isArray(sn.richSpans) ? sn.richSpans.map(sp => ({ ...sp })) : [],
+            transform: makeDefaultTransform(sn.transform || {}),
+            style: st,
+            geometry: null,
+            layout: null,
+            renderCache: null
+          };
+          created.push(layer);
+        }
+        return created;
+      }
+
+      function copySelectedLayersToClipboard() {
+        const targets = getSelectedLayers();
+        if (!targets.length) { showToast('Selecciona al menos una capa para copiar.', 'info'); return; }
+        state.layerClipboard = targets.map(snapshotLayerForTransfer);
+        state.layerClipboardSourcePageId = state.pages[state.activePageIndex]?.id || null;
+        showToast(targets.length > 1 ? `${targets.length} capas copiadas (Ctrl+V para pegar en cualquier página).` : 'Capa copiada (Ctrl+V para pegar en cualquier página).', 'success');
+      }
+
+      function pasteLayersFromClipboard() {
+        if (!state.layerClipboard || !state.layerClipboard.length) {
+          showToast('No hay capas copiadas en el portapapeles.', 'info');
+          return;
+        }
+        if (!state.bgCanvas) { showToast('Abre una imagen primero para pegar capas.', 'warn'); return; }
+        const curPageId = state.pages[state.activePageIndex]?.id || null;
+        const isDiffPage = !!(state.layerClipboardSourcePageId && curPageId && state.layerClipboardSourcePageId !== curPageId);
+        // If pasting onto a different page, drop right into the center of the user's current visible viewport!
+        let centerX = null, centerY = null;
+        if (isDiffPage) {
+          const vpCenter = screenToImage((stage.clientWidth || 800) / 2, (stage.clientHeight || 600) / 2);
+          centerX = clamp(vpCenter.x, 40, Math.max(40, state.imgWidth - 40));
+          centerY = clamp(vpCenter.y, 40, Math.max(40, state.imgHeight - 40));
+        }
+        const pasted = materializeTransferredLayers(state.layerClipboard, state.imgWidth, state.imgHeight, centerX, centerY, isDiffPage);
+        pasted.forEach(l => {
+          state.layers.push(l);
+          if (!isWatermarkLayer(l)) computeLayerLayout(l, false);
+        });
+        state.selectedLayerIds = pasted.map(l => l.id);
+        state.selectedLayerId = pasted[pasted.length - 1]?.id || null;
+        pushHistory(pasted.length > 1 ? `Pegar ${pasted.length} capas` : 'Pegar capa');
+        syncAllUI(); render();
+        showToast(pasted.length > 1 ? `${pasted.length} capas pegadas y seleccionadas.` : 'Capa pegada.', 'success');
+      }
+
+      function closeLayerContextMenu() {
+        if ($('layerContextMenu')) $('layerContextMenu').classList.remove('open');
+      }
+
+      function openLayerContextMenu(clientX, clientY) {
+        const menu = $('layerContextMenu');
+        if (!menu) return;
+        const targets = getSelectedLayers();
+        const hasSel = targets.length > 0;
+        const primary = getSelectedLayer() || targets[0] || null;
+        $('ctxLayerDuplicate').disabled = !hasSel;
+        $('ctxLayerDupInto').disabled = !hasSel || state.pages.length === 0;
+        $('ctxLayerCopy').disabled = !hasSel;
+        $('ctxLayerPaste').disabled = !(state.layerClipboard && state.layerClipboard.length > 0);
+        $('ctxLayerVis').disabled = !hasSel;
+        $('ctxLayerLock').disabled = !hasSel;
+        $('ctxLayerDelete').disabled = !hasSel;
+        if ($('lblCtxLayerVis')) $('lblCtxLayerVis').textContent = (primary && !primary.visible) ? 'Mostrar capa(s)' : 'Ocultar capa(s)';
+        if ($('lblCtxLayerLock')) $('lblCtxLayerLock').textContent = (primary && primary.locked) ? 'Desbloquear capa(s)' : 'Bloquear capa(s)';
+
+        menu.classList.add('open');
+        const mw = menu.offsetWidth || 210, mh = menu.offsetHeight || 220;
+        const x = clamp(clientX, 8, Math.max(8, window.innerWidth - mw - 8));
+        const y = clamp(clientY, 8, Math.max(8, window.innerHeight - mh - 8));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+      }
+
+      function openDuplicateIntoModal() {
+        const targets = getSelectedLayers();
+        if (!targets.length) { showToast('Selecciona al menos una capa primero.', 'info'); return; }
+        if (!state.pages.length) { showToast('No hay páginas abiertas.', 'warn'); return; }
+        const sel = $('selDupIntoPage');
+        sel.innerHTML = '';
+        let defaultIdx = state.activePageIndex;
+        state.pages.forEach((pg, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = `${idx + 1}. ${pg.name}${idx === state.activePageIndex ? ' (actual)' : ''}`;
+          sel.appendChild(opt);
+        });
+        // Default to previous or next page if multiple pages are open
+        if (state.pages.length > 1) {
+          defaultIdx = state.activePageIndex > 0 ? state.activePageIndex - 1 : 1;
+        }
+        sel.value = String(defaultIdx);
+        $('lblDupIntoSummary').textContent = targets.length > 1
+          ? `${targets.length} capas seleccionadas se duplicarán juntas conservando su posición relativa.`
+          : `1 capa seleccionada: «${String(targets[0].text || '').slice(0, 34)}»`;
+        $('duplicateIntoModal').classList.add('open');
+      }
+
+      function closeDuplicateIntoModal() {
+        if ($('duplicateIntoModal')) $('duplicateIntoModal').classList.remove('open');
+      }
+
+      function runDuplicateIntoPage() {
+        const targets = getSelectedLayers();
+        if (!targets.length) { closeDuplicateIntoModal(); return; }
+        const targetIdx = Number($('selDupIntoPage').value);
+        if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= state.pages.length) {
+          closeDuplicateIntoModal(); return;
+        }
+        const switchAfter = !!$('chkDupIntoSwitch').checked;
+        const snaps = targets.map(snapshotLayerForTransfer);
+        const isDiff = targetIdx !== state.activePageIndex;
+        saveActivePageState();
+        closeDuplicateIntoModal();
+
+        if (!isDiff) {
+          const duped = materializeTransferredLayers(snaps, state.imgWidth, state.imgHeight, null, null, false);
+          duped.forEach(l => {
+            state.layers.push(l);
+            if (!isWatermarkLayer(l)) computeLayerLayout(l, false);
+          });
+          state.selectedLayerIds = duped.map(l => l.id);
+          state.selectedLayerId = duped[duped.length - 1]?.id || null;
+          pushHistory(duped.length > 1 ? `Duplicar ${duped.length} capas` : 'Duplicar capa');
+          syncAllUI(); render();
+          showToast(`${duped.length} capa${duped.length === 1 ? '' : 's'} duplicada${duped.length === 1 ? '' : 's'} en esta página.`, 'success');
+          return;
+        }
+
+        const dstPage = state.pages[targetIdx];
+        const duped = materializeTransferredLayers(snaps, dstPage.imgWidth || state.imgWidth, dstPage.imgHeight || state.imgHeight, null, null, true);
+        if (switchAfter) {
+          switchToPage(targetIdx);
+          // Place cleanly near center of destination viewport if out of view
+          const vpCenter = screenToImage((stage.clientWidth || 800) / 2, (stage.clientHeight || 600) / 2);
+          const placed = materializeTransferredLayers(
+            snaps,
+            state.imgWidth,
+            state.imgHeight,
+            clamp(vpCenter.x, 40, Math.max(40, state.imgWidth - 40)),
+            clamp(vpCenter.y, 40, Math.max(40, state.imgHeight - 40)),
+            true
+          );
+          placed.forEach(l => {
+            state.layers.push(l);
+            if (!isWatermarkLayer(l)) computeLayerLayout(l, false);
+          });
+          state.selectedLayerIds = placed.map(l => l.id);
+          state.selectedLayerId = placed[placed.length - 1]?.id || null;
+          pushHistory(`Duplicar ${placed.length} capa(s) desde otra pág.`);
+          syncAllUI(); render();
+          showToast(`${placed.length} capa${placed.length === 1 ? '' : 's'} duplicada${placed.length === 1 ? '' : 's'} en ${dstPage.name}.`, 'success');
+        } else {
+          dstPage.layers = Array.isArray(dstPage.layers) ? dstPage.layers : [];
+          duped.forEach(l => dstPage.layers.push(l));
+          renderPageTabs();
+          scheduleSessionAutoSave(800);
+          showToast(`${duped.length} capa${duped.length === 1 ? '' : 's'} enviada${duped.length === 1 ? '' : 's'} a ${dstPage.name}.`, 'success');
+        }
+      }
+
+      document.addEventListener('pointerdown', (e) => {
+        const menu = $('layerContextMenu');
+        if (menu && menu.classList.contains('open') && (!e.target || !e.target.closest('#layerContextMenu'))) {
+          closeLayerContextMenu();
+        }
       });
+      $('ctxLayerDuplicate').addEventListener('click', () => { closeLayerContextMenu(); duplicateSelectedLayerAction(); });
+      $('ctxLayerDupInto').addEventListener('click', () => { closeLayerContextMenu(); openDuplicateIntoModal(); });
+      $('ctxLayerCopy').addEventListener('click', () => { closeLayerContextMenu(); copySelectedLayersToClipboard(); });
+      $('ctxLayerPaste').addEventListener('click', () => { closeLayerContextMenu(); pasteLayersFromClipboard(); });
+      $('ctxLayerVis').addEventListener('click', () => { closeLayerContextMenu(); toggleSelectedLayersVisibility(); });
+      $('ctxLayerLock').addEventListener('click', () => { closeLayerContextMenu(); toggleSelectedLayersLock(); });
+      $('ctxLayerDelete').addEventListener('click', () => { closeLayerContextMenu(); deleteSelectedLayerAction(); });
+
+      $('btnMenuCopyLayers').addEventListener('click', () => { closeAllMenus(); copySelectedLayersToClipboard(); });
+      $('btnMenuPasteLayers').addEventListener('click', () => { closeAllMenus(); pasteLayersFromClipboard(); });
+      $('btnMenuDuplicateInto').addEventListener('click', () => { closeAllMenus(); openDuplicateIntoModal(); });
+
+      $('btnCloseDupIntoModal').addEventListener('click', closeDuplicateIntoModal);
+      $('btnCancelDupIntoModal').addEventListener('click', closeDuplicateIntoModal);
+      $('duplicateIntoModal').addEventListener('click', (e) => { if (e.target === $('duplicateIntoModal')) closeDuplicateIntoModal(); });
+      $('btnConfirmDupInto').addEventListener('click', runDuplicateIntoPage);
+
+      $('btnLayerVis').addEventListener('click', toggleSelectedLayersVisibility);
+      $('btnLayerLock').addEventListener('click', toggleSelectedLayersLock);
       $('btnLayerDuplicate').addEventListener('click', () => duplicateSelectedLayerAction());
 
       // Smooth drag-to-reorder layers (works with mouse, stylus, and touch via Pointer Events)
@@ -11102,9 +11607,13 @@
       });
 
       function deleteSelectedLayerAction() {
-        const sel = getSelectedLayer(); if (!sel) return;
-        state.layers = state.layers.filter(l => l.id !== sel.id);
-        state.selectedLayerId = null; pushHistory('Eliminar capa'); syncAllUI(); render();
+        const targets = getSelectedLayers(); if (!targets.length) return;
+        const delIds = new Set(targets.map(l => l.id));
+        state.layers = state.layers.filter(l => !delIds.has(l.id));
+        state.selectedLayerId = null;
+        state.selectedLayerIds = [];
+        pushHistory(targets.length > 1 ? `Eliminar ${targets.length} capas` : 'Eliminar capa');
+        syncAllUI(); render();
       }
 
       // Typer Collapsible Disclosures (Forma de texto & Estilos)
@@ -12885,6 +13394,8 @@
           if ($('topFontPopover').classList.contains('open')) toggleTopFontPopover(false);
           if ($('fxPopover').classList.contains('open')) { $('fxPopover').classList.remove('open'); syncToolbarUI(); }
           if ($('typerSettingsModal').classList.contains('open')) closeTyperSettingsModal();
+          if ($('layerContextMenu').classList.contains('open')) closeLayerContextMenu();
+          if ($('duplicateIntoModal').classList.contains('open')) closeDuplicateIntoModal();
         }
         if (e.code === 'Space' && !isTyping) { e.preventDefault(); state.spacePressed = true; canvas.style.cursor = 'grab'; return; }
         if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -12900,6 +13411,13 @@
           if (k === 'z' && e.shiftKey) { e.preventDefault(); restoreHistory(state.historyIndex + 1); return; }
           if (k === 'z') { e.preventDefault(); restoreHistory(state.historyIndex - 1); return; }
           if (k === 'j' && !e.shiftKey) { e.preventDefault(); duplicateSelectedLayerAction(); return; }
+          if (k === 'c' && !e.shiftKey) {
+            const winSel = window.getSelection ? String(window.getSelection() || '') : '';
+            if (!winSel && getSelectedLayers().length > 0) { e.preventDefault(); copySelectedLayersToClipboard(); return; }
+          }
+          if (k === 'v' && !e.shiftKey && state.layerClipboard && state.layerClipboard.length > 0) {
+            e.preventDefault(); pasteLayersFromClipboard(); return;
+          }
           if (k === 'y') { e.preventDefault(); restoreHistory(state.historyIndex + 1); return; }
           if (k === 'o') { e.preventDefault(); $('fileImageInput').click(); return; }
           if (k === 's') { e.preventDefault(); saveProjectJson(); return; }
@@ -12917,13 +13435,14 @@
         if (e.key === 'Home') { e.preventDefault(); state.panY = 36; clampPan(); render(); return; }
         if (e.key === 'End') { e.preventDefault(); state.panY = stage.clientHeight - state.imgHeight * state.zoom - 40; clampPan(); render(); return; }
 
+        const selTargets = getSelectedLayers().filter(l => !l.locked);
         const sel = getSelectedLayer();
-        if (sel) {
+        if (sel && selTargets.length) {
           const step = e.shiftKey ? 10 : 1;
-          if (e.key === 'ArrowLeft') { e.preventDefault(); sel.offsetX -= step; syncToolbarUI(); render(); }
-          else if (e.key === 'ArrowRight') { e.preventDefault(); sel.offsetX += step; syncToolbarUI(); render(); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); sel.offsetY -= step; syncToolbarUI(); render(); }
-          else if (e.key === 'ArrowDown') { e.preventDefault(); sel.offsetY += step; syncToolbarUI(); render(); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); selTargets.forEach(l => l.offsetX -= step); syncToolbarUI(); render(); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); selTargets.forEach(l => l.offsetX += step); syncToolbarUI(); render(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); selTargets.forEach(l => l.offsetY -= step); syncToolbarUI(); render(); }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); selTargets.forEach(l => l.offsetY += step); syncToolbarUI(); render(); }
           else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); state.layers = state.layers.filter(l => l.id !== sel.id); state.selectedLayerId = null; pushHistory('Eliminar capa'); syncAllUI(); render(); }
         } else {
           const panStep = e.shiftKey ? 240 : 85;
