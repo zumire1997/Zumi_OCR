@@ -1208,14 +1208,14 @@
        4. FX POPOVER (Capishot top-right floating popover)
        ============================================================ */
     .fx-popover {
-      position: fixed; top: calc(66px + var(--safe-top)); right: 44px; width: 326px;
+      position: fixed; top: calc(66px + var(--safe-top)); right: 44px; width: 342px; max-width: calc(100vw - 24px);
       background: #1f1f26; border: 1px solid var(--border-strong);
       border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
       z-index: 180; display: none; flex-direction: column; overflow: hidden;
     }
     .fx-popover.open { display: flex; }
     .fx-tabs {
-      display: grid; grid-template-columns: repeat(5, 1fr);
+      display: grid; grid-template-columns: repeat(3, 1fr);
       background: #16161b; border-bottom: 1px solid var(--border);
       padding: 3px; gap: 2px;
     }
@@ -2164,7 +2164,7 @@
         </div>
 
         <div class="opt-seg">
-          <button class="btn" id="btnFxPopover" title="Efectos: Degradado, Sombra y Resplandor" style="font-style:italic;font-weight:700;">fx</button>
+          <button class="btn" id="btnFxPopover" title="Efectos: Degradado, Motivo, Sombra, Resplandor y Movimiento" style="font-style:italic;font-weight:700;">fx</button>
         </div>
 
         <div class="opt-seg">
@@ -2203,6 +2203,7 @@
         <button class="fx-tab" data-fxtab="pattern">Motivo</button>
         <button class="fx-tab" data-fxtab="shadow">Sombra</button>
         <button class="fx-tab" data-fxtab="glow">Resplandor</button>
+        <button class="fx-tab" data-fxtab="motion">Movimiento</button>
         <button class="fx-tab" data-fxtab="asl">.ASL</button>
       </div>
       <div class="fx-body" id="fxPaneGradient">
@@ -2307,6 +2308,34 @@
         <div class="prop-field">
           <label for="inpGlowStrength">Intensidad <span id="lblGlowStrength">2×</span></label>
           <input type="range" id="inpGlowStrength" min="1" max="4" value="2">
+        </div>
+      </div>
+
+      <div class="fx-body" id="fxPaneMotion" style="display:none;">
+        <div class="fx-row">
+          <strong style="font-size:12px;">Desenfoque de movimiento</strong>
+          <button class="btn" id="btnFxMotionToggle">Desactivado</button>
+        </div>
+        <div class="fx-row">
+          <span class="opt-label">Modo</span>
+          <div class="tab-pills">
+            <button class="tab-pill active" id="btnMotionClassic" type="button" title="Desenfoque de movimiento puro (estilo Photoshop)">Clásico</button>
+            <button class="tab-pill" id="btnMotionTrail" type="button" title="Conserva el texto nítido al frente con estela de velocidad (ideal SFX)">Estela SFX</button>
+          </div>
+        </div>
+        <div class="prop-field">
+          <label for="rngMotionAngle"><span>Ángulo</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpMotionAngle" min="-180" max="180" step="1" value="0"><span class="slider-num-unit">°</span></span></label>
+          <input type="range" id="rngMotionAngle" min="-180" max="180" value="0" title="Doble clic para restablecer a 0°">
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-xs" data-mangle="0" type="button" style="flex:1;" title="Horizontal (0°)">0°</button>
+          <button class="btn btn-xs" data-mangle="45" type="button" style="flex:1;" title="Diagonal (45°)">45°</button>
+          <button class="btn btn-xs" data-mangle="90" type="button" style="flex:1;" title="Vertical (90°)">90°</button>
+          <button class="btn btn-xs" data-mangle="-45" type="button" style="flex:1;" title="Diagonal inversa (-45°)">-45°</button>
+        </div>
+        <div class="prop-field">
+          <label for="rngMotionDist"><span>Distancia</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpMotionDist" min="1" max="50" step="1" value="12"><span class="slider-num-unit">px</span></span></label>
+          <input type="range" id="rngMotionDist" min="1" max="50" value="12" title="Doble clic para restablecer a 12px">
         </div>
       </div>
 
@@ -3359,6 +3388,7 @@
           patternEnabled: false, patternId: 'halftone_dots', patternScale: 100, patternOpacity: 65, patternColor: '#14141d', patternBlend: 'source-over', patternCustomDataUrl: '',
           shadowEnabled: false, shadowColor: '#090714', shadowOpacity: 75, shadowX: 4, shadowY: 5, shadowBlur: 8,
           glowEnabled: false, glowColor: '#c084fc', glowBlur: 14, glowStrength: 2,
+          motionEnabled: false, motionAngle: 0, motionDist: 12, motionStyle: 'classic',
           ...overrides
         };
       }
@@ -6033,22 +6063,94 @@
         return { canvas: outC, left: minX, top: minY, width: dw, height: dh };
       }
 
+      function applyMotionBlurToSprite(sprite, fx) {
+        if (!sprite || !fx || !fx.motionEnabled) return sprite;
+        const distLogical = clamp(Number(fx.motionDist) || 0, 0, 50);
+        if (distLogical < 0.5) return sprite;
+        const angleDeg = clamp(Number(fx.motionAngle) || 0, -180, 180);
+        const rad = angleDeg * Math.PI / 180;
+        const os = sprite.oversample || 2;
+        const distPx = distLogical * os;
+        const dxTotal = Math.cos(rad) * distPx;
+        const dyTotal = Math.sin(rad) * distPx;
+        const padX = Math.ceil(Math.abs(dxTotal) * 0.6) + 4;
+        const padY = Math.ceil(Math.abs(dyTotal) * 0.6) + 4;
+
+        const sw = sprite.canvas.width, sh = sprite.canvas.height;
+        const dw = sw + padX * 2, dh = sh + padY * 2;
+        const outC = document.createElement('canvas');
+        outC.width = dw; outC.height = dh;
+        const octx = outC.getContext('2d');
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+
+        const steps = clamp(Math.round(distLogical * 1.4) | 1, 9, 41);
+        const half = (steps - 1) / 2;
+        const isTrail = fx.motionStyle === 'trail';
+
+        if (isTrail) {
+          // SFX speed-trail mode: smooth directional trail + crisp readable text on top
+          let wSum = 0;
+          const weights = [];
+          for (let i = 0; i < steps; i++) {
+            const t = (i - half) / Math.max(1, half); // -1 .. +1
+            const w = Math.exp(-t * t * 1.35);
+            weights.push(w);
+            wSum += w;
+          }
+          for (let i = 0; i < steps; i++) {
+            const t = (i - half) / Math.max(1, half);
+            const oxTap = padX + dxTotal * 0.5 * t;
+            const oyTap = padY + dyTotal * 0.5 * t;
+            octx.globalAlpha = clamp((weights[i] / wSum) * 1.9, 0.02, 0.55);
+            octx.drawImage(sprite.canvas, oxTap, oyTap);
+          }
+          octx.globalAlpha = 0.88;
+          octx.drawImage(sprite.canvas, padX, padY);
+          octx.globalAlpha = 1;
+        } else {
+          // Classic Photoshop-style directional motion blur (uniform box kernel along angle)
+          const tapAlpha = clamp(1.75 / steps, 0.035, 0.45);
+          for (let i = 0; i < steps; i++) {
+            const t = (i - half) / Math.max(1, half); // -1 .. +1
+            const oxTap = padX + dxTotal * 0.5 * t;
+            const oyTap = padY + dyTotal * 0.5 * t;
+            octx.globalAlpha = tapAlpha;
+            octx.drawImage(sprite.canvas, oxTap, oyTap);
+          }
+          octx.globalAlpha = 1;
+        }
+
+        return {
+          canvas: outC,
+          logicalW: dw / os,
+          logicalH: dh / os,
+          ox: sprite.ox + padX / os,
+          oy: sprite.oy + padY / os,
+          oversample: os
+        };
+      }
+
       function rebuildLayerRenderCache(layer) {
         if (!layer.layout) { layer.renderCache = null; return; }
         const hasWarp = layer.style.warp && layer.style.warp.type && layer.style.warp.type !== 'none';
+        const hasMotion = !!(layer.style.fx && layer.style.fx.motionEnabled && (Number(layer.style.fx.motionDist) || 0) > 0);
         const isPersp = !!(layer.perspectiveEnabled && Array.isArray(layer.quad) && layer.quad.length === 4);
-        const useVectorAffine = isPersp && !hasWarp && isQuadAffineParallelogram(layer.quad);
+        const useVectorAffine = isPersp && !hasWarp && !hasMotion && isQuadAffineParallelogram(layer.quad);
         if (useVectorAffine) {
           layer.renderCache = { sprite: null, persp: null, vectorAffine: true };
           return;
         }
         const oversample = isPersp ? 4 : 2;
-        const warped = applyWarpToSprite(renderRawTextSprite(layer, oversample), layer.style.warp);
+        let processed = applyWarpToSprite(renderRawTextSprite(layer, oversample), layer.style.warp);
+        if (hasMotion) {
+          processed = applyMotionBlurToSprite(processed, layer.style.fx);
+        }
         let persp = null;
         if (isPersp) {
-          persp = renderQuadPerspectiveCanvas(warped, layer.quad);
+          persp = renderQuadPerspectiveCanvas(processed, layer.quad);
         }
-        layer.renderCache = { sprite: warped, persp, vectorAffine: false };
+        layer.renderCache = { sprite: processed, persp, vectorAffine: false };
       }
 
       function computeLayerLayout(layer, redetectGeometry = false) {
@@ -8290,7 +8392,7 @@
         $('inpStrokeWidth').value = s.strokeWidth;
         $('rngMargin').value = s.margin; $('lblMarginVal').textContent = `${s.margin}px`;
 
-        const hasFx = fx.gradEnabled || fx.patternEnabled || fx.shadowEnabled || fx.glowEnabled;
+        const hasFx = fx.gradEnabled || fx.patternEnabled || fx.shadowEnabled || fx.glowEnabled || fx.motionEnabled;
         $('btnFxPopover').classList.toggle('active', hasFx || $('fxPopover').classList.contains('open'));
         if ($('btnFxPatternToggle')) {
           $('btnFxPatternToggle').textContent = fx.patternEnabled ? 'Activado' : 'Desactivado';
@@ -8323,6 +8425,19 @@
         $('inpGlowColor').value = fx.glowColor;
         $('inpGlowBlur').value = fx.glowBlur; $('lblGlowBlur').textContent = `${fx.glowBlur}px`;
         $('inpGlowStrength').value = fx.glowStrength; $('lblGlowStrength').textContent = `${fx.glowStrength}×`;
+
+        if ($('btnFxMotionToggle')) {
+          $('btnFxMotionToggle').textContent = fx.motionEnabled ? 'Activado' : 'Desactivado';
+          $('btnFxMotionToggle').classList.toggle('active', !!fx.motionEnabled);
+          $('btnMotionClassic').classList.toggle('active', fx.motionStyle !== 'trail');
+          $('btnMotionTrail').classList.toggle('active', fx.motionStyle === 'trail');
+          const mAng = Math.round(fx.motionAngle || 0);
+          const mDist = Math.round(fx.motionDist ?? 12);
+          $('rngMotionAngle').value = mAng;
+          if (document.activeElement !== $('inpMotionAngle')) $('inpMotionAngle').value = mAng;
+          $('rngMotionDist').value = mDist;
+          if (document.activeElement !== $('inpMotionDist')) $('inpMotionDist').value = mDist;
+        }
 
         document.querySelectorAll('.shaper-btn').forEach(btn => btn.classList.toggle('active', (s.shapeBias || 'balanced') === btn.dataset.shape));
         $('btnShowOcrBoxes').classList.toggle('active', state.showOcrBoxes);
@@ -8952,7 +9067,7 @@
           const modeTag = isWm
             ? (layer.wmKind === 'banner' ? `Banner · ${Math.round(layer.wmOpacity ?? 88)}%` : `Logo · ${Math.round(layer.wmOpacity ?? 88)}%`)
             : (layer.perspectiveEnabled ? 'Persp. 4pts' : layer.mode === 'bubble' ? 'Globo' : layer.mode === 'narration' ? 'Narración' : 'SFX/Flotante');
-          const fxBadge = (!isWm && layer.style.fx && (layer.style.fx.gradEnabled || layer.style.fx.patternEnabled || layer.style.fx.shadowEnabled || layer.style.fx.glowEnabled)) ? ' · fx' : '';
+          const fxBadge = (!isWm && layer.style.fx && (layer.style.fx.gradEnabled || layer.style.fx.patternEnabled || layer.style.fx.shadowEnabled || layer.style.fx.glowEnabled || layer.style.fx.motionEnabled)) ? ' · fx' : '';
           const warpBadge = (!isWm && layer.style.warp && layer.style.warp.type !== 'none') ? ' · warp' : '';
           const thumbText = isWm ? (layer.wmKind === 'banner' ? 'BN' : 'LG') : (layer.perspectiveEnabled ? '4P' : 'T');
           let statusBadges = '';
@@ -10069,6 +10184,7 @@
           $('fxPanePattern').style.display = state.fxTab === 'pattern' ? 'flex' : 'none';
           $('fxPaneShadow').style.display = state.fxTab === 'shadow' ? 'flex' : 'none';
           $('fxPaneGlow').style.display = state.fxTab === 'glow' ? 'flex' : 'none';
+          $('fxPaneMotion').style.display = state.fxTab === 'motion' ? 'flex' : 'none';
           $('fxPaneAsl').style.display = state.fxTab === 'asl' ? 'flex' : 'none';
           if (state.fxTab === 'pattern') renderFxPatternsUI();
           if (state.fxTab === 'asl') renderFxAslGrid();
@@ -10172,6 +10288,35 @@
       $('inpGlowColor').addEventListener('input', (e) => updateFxProp('glowColor', e.target.value));
       $('inpGlowBlur').addEventListener('input', (e) => updateFxProp('glowBlur', Number(e.target.value)));
       $('inpGlowStrength').addEventListener('input', (e) => updateFxProp('glowStrength', Number(e.target.value)));
+      $('btnFxMotionToggle').addEventListener('click', () => updateFxProp('motionEnabled', !getEditableStyleTarget().fx.motionEnabled, 'Desenfoque de movimiento'));
+      $('btnMotionClassic').addEventListener('click', () => updateFxProp('motionStyle', 'classic', 'Movimiento clásico'));
+      $('btnMotionTrail').addEventListener('click', () => updateFxProp('motionStyle', 'trail', 'Estela SFX'));
+      document.querySelectorAll('[data-mangle]').forEach(btn => btn.addEventListener('click', () => {
+        const ang = Number(btn.dataset.mangle) || 0;
+        if (!getEditableStyleTarget().fx.motionEnabled) updateFxProp('motionEnabled', true);
+        updateFxProp('motionAngle', ang, `Ángulo movimiento ${ang}°`);
+      }));
+      const applyMotionParam = (prop, minV, maxV, val, lbl) => {
+        const v = clamp(val, minV, maxV);
+        if (!getEditableStyleTarget().fx.motionEnabled) updateFxProp('motionEnabled', true);
+        updateFxProp(prop, v, lbl || null);
+      };
+      $('rngMotionAngle').addEventListener('input', (e) => applyMotionParam('motionAngle', -180, 180, Number(e.target.value)));
+      $('rngMotionAngle').addEventListener('dblclick', () => updateFxProp('motionAngle', 0, 'Restablecer ángulo'));
+      $('inpMotionAngle').addEventListener('input', (e) => {
+        if (e.target.value === '' || e.target.value === '-') return;
+        const n = Number(e.target.value);
+        if (isFinite(n)) applyMotionParam('motionAngle', -180, 180, n);
+      });
+      $('inpMotionAngle').addEventListener('change', (e) => applyMotionParam('motionAngle', -180, 180, Number(e.target.value) || 0, 'Ángulo movimiento'));
+      $('rngMotionDist').addEventListener('input', (e) => applyMotionParam('motionDist', 1, 50, Number(e.target.value)));
+      $('rngMotionDist').addEventListener('dblclick', () => updateFxProp('motionDist', 12, 'Restablecer distancia'));
+      $('inpMotionDist').addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const n = Number(e.target.value);
+        if (isFinite(n)) applyMotionParam('motionDist', 1, 50, n);
+      });
+      $('inpMotionDist').addEventListener('change', (e) => applyMotionParam('motionDist', 1, 50, Number(e.target.value) || 12, 'Distancia movimiento'));
 
       // Typography
       $('selFontFamily').addEventListener('change', (e) => updateStyleProp('fontFamily', e.target.value, false, 'Fuente'));
