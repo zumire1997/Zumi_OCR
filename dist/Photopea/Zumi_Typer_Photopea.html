@@ -1242,10 +1242,36 @@
     }
     .fx-popover.open { display: flex; }
     .fx-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr);
+      display: grid; grid-template-columns: repeat(4, 1fr);
       background: #16161b; border-bottom: 1px solid var(--border);
       padding: 3px; gap: 2px;
     }
+    .stroke-slot-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: #14141a; border: 1px solid var(--border); border-radius: 6px; padding: 3px;
+    }
+    .stroke-slot-btn {
+      height: 28px; border: none; border-radius: 4px; background: transparent;
+      color: var(--text-muted); font-family: inherit; font-size: 11px; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .stroke-slot-btn.active { background: #2b2b38; color: #fff; box-shadow: inset 0 0 0 1px var(--accent-border); }
+    .stroke-slot-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #3f3f50; flex-shrink: 0;
+      transition: background 0.12s, box-shadow 0.12s;
+    }
+    .stroke-slot-dot.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .stroke-order-hint {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      font-size: 10px; color: var(--text-dim); padding: 4px 6px;
+      background: rgba(255,255,255,0.025); border-radius: 5px; border: 1px solid var(--border);
+    }
+    .stroke-order-pill {
+      padding: 1px 6px; border-radius: 99px; background: #191922; color: var(--text-muted);
+      border: 1px solid transparent; font-weight: 600;
+    }
+    .stroke-order-pill.on { color: #fff; border-color: var(--accent-border); background: rgba(168,130,255,0.14); }
     .fx-tab {
       height: 24px; border: none; border-radius: 4px; background: transparent;
       color: var(--text-muted); font-family: inherit; font-size: 10px; font-weight: 600;
@@ -2240,11 +2266,12 @@
     <div class="fx-popover" id="fxPopover">
       <div class="fx-tabs">
         <button class="fx-tab active" data-fxtab="gradient">Degradado</button>
+        <button class="fx-tab" data-fxtab="stroke">Trazo</button>
         <button class="fx-tab" data-fxtab="pattern">Motivo</button>
         <button class="fx-tab" data-fxtab="shadow">Sombra</button>
         <button class="fx-tab" data-fxtab="glow">Resplandor</button>
         <button class="fx-tab" data-fxtab="motion">Movimiento</button>
-        <button class="fx-tab" data-fxtab="asl">.ASL</button>
+        <button class="fx-tab" data-fxtab="asl" style="grid-column: span 2;">.ASL</button>
       </div>
       <div class="fx-body" id="fxPaneGradient">
         <div class="fx-row">
@@ -2269,6 +2296,90 @@
         <div>
           <div style="font-size:10px;color:var(--text-muted);margin-bottom:5px;">Presets SFX</div>
           <div class="fx-swatches" id="fxGradSwatches"></div>
+        </div>
+      </div>
+
+      <div class="fx-body" id="fxPaneStroke" style="display:none;">
+        <div class="stroke-slot-tabs">
+          <button class="stroke-slot-btn active" id="btnTabStroke1" type="button"><span class="stroke-slot-dot" id="dotStroke1"></span>1 · Interior</button>
+          <button class="stroke-slot-btn" id="btnTabStroke2" type="button"><span class="stroke-slot-dot" id="dotStroke2"></span>2 · Exterior</button>
+        </div>
+        <div class="stroke-order-hint">
+          <span>Texto</span><span>→</span>
+          <span class="stroke-order-pill" id="pillOrderS1">1. Interior</span><span>→</span>
+          <span class="stroke-order-pill" id="pillOrderS2">2. Exterior</span>
+        </div>
+
+        <div id="strokePanel1" style="display:flex;flex-direction:column;gap:9px;">
+          <div class="fx-row">
+            <strong style="font-size:12px;">Trazo 1 (interior)</strong>
+            <button class="btn" id="btnFxStroke1Toggle" type="button">Desactivado</button>
+          </div>
+          <div class="prop-field">
+            <label for="rngStroke1Width"><span>Grosor</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpStroke1Width" min="0" max="40" step="1" value="4"><span class="slider-num-unit">px</span></span></label>
+            <input type="range" id="rngStroke1Width" min="0" max="40" value="4" title="Doble clic para restablecer a 4px">
+          </div>
+          <div class="fx-row">
+            <span class="opt-label">Relleno</span>
+            <div class="tab-pills">
+              <button class="tab-pill active" id="btnStroke1Solid" type="button">Color</button>
+              <button class="tab-pill" id="btnStroke1Grad" type="button">Degradado</button>
+            </div>
+          </div>
+          <div class="fx-row" id="stroke1SolidRow">
+            <span class="opt-label">Color del trazo</span>
+            <input type="color" id="inpStroke1SolidColor" value="#ffffff">
+          </div>
+          <div id="stroke1GradRow" style="display:none;flex-direction:column;gap:7px;">
+            <div class="fx-row">
+              <div style="display:flex;align-items:center;gap:5px;">
+                <input type="color" id="inpStroke1GradC1" value="#3b0a0a">
+                <span style="color:var(--text-muted);">→</span>
+                <input type="color" id="inpStroke1GradC2" value="#dc2626">
+              </div>
+              <button class="btn btn-xs" id="btnStroke1CopyFillGrad" type="button" title="Copiar degradado del relleno">Copiar relleno</button>
+            </div>
+            <div class="prop-field">
+              <label for="rngStroke1GradAngle"><span>Ángulo</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpStroke1GradAngle" min="0" max="360" step="1" value="90"><span class="slider-num-unit">°</span></span></label>
+              <input type="range" id="rngStroke1GradAngle" min="0" max="360" value="90" title="Doble clic para restablecer a 90°">
+            </div>
+          </div>
+        </div>
+
+        <div id="strokePanel2" style="display:none;flex-direction:column;gap:9px;">
+          <div class="fx-row">
+            <strong style="font-size:12px;">Trazo 2 (exterior)</strong>
+            <button class="btn" id="btnFxStroke2Toggle" type="button">Desactivado</button>
+          </div>
+          <div class="prop-field">
+            <label for="rngStroke2Width"><span>Grosor</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpStroke2Width" min="1" max="40" step="1" value="5"><span class="slider-num-unit">px</span></span></label>
+            <input type="range" id="rngStroke2Width" min="1" max="40" value="5" title="Doble clic para restablecer a 5px">
+          </div>
+          <div class="fx-row">
+            <span class="opt-label">Relleno</span>
+            <div class="tab-pills">
+              <button class="tab-pill" id="btnStroke2Solid" type="button">Color</button>
+              <button class="tab-pill active" id="btnStroke2Grad" type="button">Degradado</button>
+            </div>
+          </div>
+          <div class="fx-row" id="stroke2SolidRow" style="display:none;">
+            <span class="opt-label">Color del trazo</span>
+            <input type="color" id="inpStroke2Color" value="#b91c1c">
+          </div>
+          <div id="stroke2GradRow" style="display:flex;flex-direction:column;gap:7px;">
+            <div class="fx-row">
+              <div style="display:flex;align-items:center;gap:5px;">
+                <input type="color" id="inpStroke2GradC1" value="#2a0b0b">
+                <span style="color:var(--text-muted);">→</span>
+                <input type="color" id="inpStroke2GradC2" value="#dc2626">
+              </div>
+              <button class="btn btn-xs" id="btnStroke2CopyFillGrad" type="button" title="Copiar los colores y ángulo del degradado del relleno">Copiar relleno</button>
+            </div>
+            <div class="prop-field">
+              <label for="rngStroke2GradAngle"><span>Ángulo</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpStroke2GradAngle" min="0" max="360" step="1" value="90"><span class="slider-num-unit">°</span></span></label>
+              <input type="range" id="rngStroke2GradAngle" min="0" max="360" value="90" title="Doble clic para restablecer a 90°">
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3485,6 +3596,8 @@
       function makeDefaultFx(overrides = {}) {
         return {
           gradEnabled: false, gradType: 'linear', gradColor1: '#ff3b2f', gradColor2: '#ffd22e', gradAngle: 90,
+          strokeGradEnabled: false, strokeGradColor1: '#3b0a0a', strokeGradColor2: '#dc2626', strokeGradAngle: 90,
+          stroke2Enabled: false, stroke2Width: 5, stroke2Color: '#b91c1c', stroke2GradEnabled: true, stroke2GradColor1: '#2a0b0b', stroke2GradColor2: '#dc2626', stroke2GradAngle: 90,
           patternEnabled: false, patternId: 'halftone_dots', patternScale: 100, patternOpacity: 65, patternColor: '#14141d', patternBlend: 'source-over', patternCustomDataUrl: '',
           shadowEnabled: false, shadowColor: '#090714', shadowOpacity: 75, shadowX: 4, shadowY: 5, shadowBlur: 8,
           glowEnabled: false, glowColor: '#c084fc', glowBlur: 14, glowStrength: 2,
@@ -3495,6 +3608,8 @@
 
       // Manga & Manhwa specialized screentone / SFX motifs
       const BUILTIN_PATTERNS = [
+        { id: 'impact_sparks', name: 'Destellos SFX' },
+        { id: 'impact_shatter', name: 'Grietas / Rayos' },
         { id: 'halftone_dots', name: 'Trama puntos' },
         { id: 'halftone_grad', name: 'Degrad. puntos' },
         { id: 'speed_lines', name: 'Líneas veloc.' },
@@ -3506,6 +3621,15 @@
       ];
 
       const DEFAULT_FX_ASL_PRESETS = [
+        {
+          id: 'asl_impacto_doble', name: 'Impacto Doble', color: '#dc2626',
+          strokeEnabled: true, strokeColor: '#ffffff', strokeWidth: 5,
+          fx: makeDefaultFx({
+            gradEnabled: true, gradColor1: '#2a0b0b', gradColor2: '#dc2626', gradAngle: 90,
+            stroke2Enabled: true, stroke2Width: 4, stroke2GradEnabled: true, stroke2GradColor1: '#2a0b0b', stroke2GradColor2: '#dc2626', stroke2GradAngle: 90,
+            patternEnabled: true, patternId: 'impact_sparks', patternScale: 115, patternOpacity: 92, patternColor: '#ffffff', patternBlend: 'source-over'
+          })
+        },
         {
           id: 'asl_trama_manga', name: 'Trama Manga', color: '#f43f5e',
           strokeEnabled: true, strokeColor: '#ffffff', strokeWidth: 5,
@@ -3636,6 +3760,132 @@
             const r = rnd() < 0.16 ? 1.5 + rnd() * 1.8 : 0.45 + rnd() * 0.95;
             g.globalAlpha = 0.32 + rnd() * 0.68;
             g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+          }
+        } else if (pid === 'impact_sparks') {
+          // Manhwa impact SFX: crisp starburst flashes, radiating impact needles, fracture streaks & ink splatters
+          tile.width = 128; tile.height = 128;
+          g.fillStyle = col;
+          g.strokeStyle = col;
+          g.lineCap = 'round';
+          let seed = 7331;
+          const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+          // Helper to draw a sharp manga impact starburst (drawn wrapped across tile edges for seamless tiling)
+          const drawStarburst = (cx, cy, rays, maxR, coreR) => {
+            for (const ox of [-128, 0, 128]) {
+              for (const oy of [-128, 0, 128]) {
+                const x = cx + ox, y = cy + oy;
+                if (x < -maxR || x > 128 + maxR || y < -maxR || y > 128 + maxR) continue;
+                g.save();
+                g.translate(x, y);
+                g.globalAlpha = 0.96;
+                g.beginPath();
+                g.arc(0, 0, coreR, 0, Math.PI * 2);
+                g.fill();
+                for (let i = 0; i < rays; i++) {
+                  const ang = (i / rays) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
+                  const len = maxR * (i % 2 === 0 ? (0.72 + rnd() * 0.42) : (0.34 + rnd() * 0.34));
+                  const baseW = i % 2 === 0 ? coreR * 0.65 : coreR * 0.38;
+                  g.beginPath();
+                  g.moveTo(Math.cos(ang + Math.PI / 2) * baseW, Math.sin(ang + Math.PI / 2) * baseW);
+                  g.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+                  g.lineTo(Math.cos(ang - Math.PI / 2) * baseW, Math.sin(ang - Math.PI / 2) * baseW);
+                  g.closePath();
+                  g.fill();
+                }
+                g.restore();
+              }
+            }
+          };
+
+          drawStarburst(34, 42, 12, 34, 3.2);
+          drawStarburst(96, 92, 10, 28, 2.6);
+          drawStarburst(92, 26, 8, 16, 1.7);
+
+          // Sharp diagonal shatter/crack needles
+          for (let i = 0; i < 16; i++) {
+            const x0 = rnd() * 128, y0 = rnd() * 128;
+            const ang = (rnd() * 0.9 - 0.45) + (i % 2 === 0 ? -0.55 : 0.65);
+            const segs = 3 + Math.floor(rnd() * 3);
+            g.globalAlpha = 0.72 + rnd() * 0.25;
+            g.lineWidth = 0.8 + rnd() * 1.6;
+            g.beginPath();
+            let px = x0, py = y0;
+            g.moveTo(px, py);
+            for (let s = 0; s < segs; s++) {
+              const step = 7 + rnd() * 13;
+              const a2 = ang + (rnd() - 0.5) * 0.65;
+              px += Math.cos(a2) * step;
+              py += Math.sin(a2) * step;
+              g.lineTo(px, py);
+            }
+            g.stroke();
+          }
+
+          // Impact splatter droplets & jagged flecks
+          for (let i = 0; i < 58; i++) {
+            const x = rnd() * 128, y = rnd() * 128;
+            const r = rnd() < 0.2 ? (2.0 + rnd() * 2.4) : (0.7 + rnd() * 1.4);
+            g.globalAlpha = 0.75 + rnd() * 0.25;
+            g.beginPath();
+            if (rnd() < 0.45) {
+              g.ellipse(x, y, r * 1.45, r * 0.7, rnd() * Math.PI, 0, Math.PI * 2);
+            } else {
+              g.arc(x, y, r, 0, Math.PI * 2);
+            }
+            g.fill();
+          }
+        } else if (pid === 'impact_shatter') {
+          // Jagged lightning / glass-shatter cracks & angular splinters for explosive SFX
+          tile.width = 112; tile.height = 112;
+          g.fillStyle = col;
+          g.strokeStyle = col;
+          g.lineJoin = 'miter';
+          let seed = 5109;
+          const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+          // Branching jagged fissures
+          const drawCrack = (sx, sy, baseAng, depth, maxSteps) => {
+            let x = sx, y = sy, a = baseAng;
+            g.globalAlpha = depth === 0 ? 0.95 : 0.72;
+            g.lineWidth = depth === 0 ? 2.1 : 1.0;
+            g.beginPath();
+            g.moveTo(x, y);
+            for (let s = 0; s < maxSteps; s++) {
+              const len = 8 + rnd() * 14;
+              a += (rnd() - 0.5) * 0.85;
+              x += Math.cos(a) * len;
+              y += Math.sin(a) * len;
+              g.lineTo(x, y);
+              if (depth < 1 && rnd() < 0.42) {
+                g.stroke();
+                drawCrack(x, y, a + (rnd() < 0.5 ? 0.75 : -0.75), depth + 1, 3);
+                g.beginPath();
+                g.moveTo(x, y);
+                g.lineWidth = 2.1;
+                g.globalAlpha = 0.95;
+              }
+            }
+            g.stroke();
+          };
+
+          drawCrack(14, 18, 0.55, 0, 6);
+          drawCrack(88, 12, 2.25, 0, 5);
+          drawCrack(18, 86, -0.45, 0, 5);
+          drawCrack(58, 52, 0.15, 0, 4);
+
+          // Angular shattered triangular chips/shards
+          for (let i = 0; i < 24; i++) {
+            const cx = rnd() * 112, cy = rnd() * 112;
+            const sz = 2.2 + rnd() * 5.2;
+            const ang = rnd() * Math.PI * 2;
+            g.globalAlpha = 0.7 + rnd() * 0.28;
+            g.beginPath();
+            g.moveTo(cx + Math.cos(ang) * sz * 1.4, cy + Math.sin(ang) * sz * 1.4);
+            g.lineTo(cx + Math.cos(ang + 2.2) * sz * 0.7, cy + Math.sin(ang + 2.2) * sz * 0.7);
+            g.lineTo(cx + Math.cos(ang - 2.1) * sz * 0.6, cy + Math.sin(ang - 2.1) * sz * 0.6);
+            g.closePath();
+            g.fill();
           }
         } else {
           // fine_lines: crisp parallel manga screentone lines (45deg)
@@ -5724,6 +5974,16 @@
         return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
       }
 
+      function createLinearGradientInBox(targetCtx, c1, c2, angleDeg, bx, by, bw, bh) {
+        const cx = bx + bw / 2, cy = by + bh / 2;
+        const rad = ((Number(angleDeg ?? 90)) - 90) * Math.PI / 180;
+        const halfLen = (Math.abs(bw * Math.cos(rad)) + Math.abs(bh * Math.sin(rad))) / 2;
+        const dx = Math.cos(rad) * halfLen, dy = Math.sin(rad) * halfLen;
+        const g = targetCtx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+        g.addColorStop(0, c1 || '#2a0b0b'); g.addColorStop(1, c2 || '#dc2626');
+        return g;
+      }
+
       function createTextFillStyle(targetCtx, style, bx, by, bw, bh) {
         const fx = style.fx || makeDefaultFx();
         if (!fx.gradEnabled) return style.color;
@@ -5734,12 +5994,7 @@
           g.addColorStop(0, fx.gradColor1); g.addColorStop(1, fx.gradColor2);
           return g;
         }
-        const rad = ((fx.gradAngle || 90) - 90) * Math.PI / 180;
-        const halfLen = (Math.abs(bw * Math.cos(rad)) + Math.abs(bh * Math.sin(rad))) / 2;
-        const dx = Math.cos(rad) * halfLen, dy = Math.sin(rad) * halfLen;
-        const g = targetCtx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
-        g.addColorStop(0, fx.gradColor1); g.addColorStop(1, fx.gradColor2);
-        return g;
+        return createLinearGradientInBox(targetCtx, fx.gradColor1, fx.gradColor2, fx.gradAngle ?? 90, bx, by, bw, bh);
       }
 
       // ============================================================
@@ -5997,16 +6252,58 @@
         targetCtx.lineJoin = 'round';
         targetCtx.miterLimit = 2;
 
+        const bx = layout.bbox.x + ox, by = layout.bbox.y + oy;
+        const bw = Math.max(1, layout.bbox.w), bh = Math.max(1, layout.bbox.h);
+
+        const stroke1W = (s.strokeEnabled && Number(s.strokeWidth) > 0) ? Number(s.strokeWidth) : 0;
+        const stroke2W = (fx.stroke2Enabled && Number(fx.stroke2Width) > 0) ? Number(fx.stroke2Width) : 0;
+
+        const strokePass = (strokeStyle, halfWidth) => {
+          targetCtx.strokeStyle = strokeStyle;
+          targetCtx.lineWidth = halfWidth * 2;
+          for (const line of layout.lines) {
+            const lx = line.x + ox, ly = line.baselineY + oy;
+            if (!line.runs || !line.runs.length) {
+              targetCtx.font = buildCanvasFont(s, layout.fontSize);
+              targetCtx.textAlign = align;
+              targetCtx.strokeText(line.text, lx, ly);
+            } else {
+              const startX = align === 'center' ? lx - line.width / 2
+                : align === 'right' ? lx - line.width : lx;
+              targetCtx.textAlign = 'left';
+              let curX = startX;
+              for (const run of line.runs) {
+                targetCtx.font = buildRunCanvasFont(s, run);
+                const ry = ly - (Number(run.baselineShift) || 0);
+                drawStringWithTracking(targetCtx, run.text, curX, ry, run.letterSpacing || 0, true);
+                curX += run.width;
+              }
+            }
+          }
+        };
+
+        // Pass 0: Outer Stroke 2 (painted behind Stroke 1 and fill across all lines)
+        if (stroke2W > 0) {
+          const st2Style = fx.stroke2GradEnabled
+            ? createLinearGradientInBox(targetCtx, fx.stroke2GradColor1, fx.stroke2GradColor2, fx.stroke2GradAngle ?? 90, bx, by, bw, bh)
+            : (fx.stroke2Color || '#b91c1c');
+          strokePass(st2Style, stroke1W + stroke2W);
+        }
+
+        // Pass 1: Inner / Primary Stroke 1 (supports solid color or gradient)
+        if (stroke1W > 0) {
+          const st1Style = fx.strokeGradEnabled
+            ? createLinearGradientInBox(targetCtx, fx.strokeGradColor1, fx.strokeGradColor2, fx.strokeGradAngle ?? 90, bx, by, bw, bh)
+            : s.strokeColor;
+          strokePass(st1Style, stroke1W);
+        }
+
+        // Pass 2: Fill + optional Pattern/Motif overlay
         for (const line of layout.lines) {
           const lx = line.x + ox, ly = line.baselineY + oy;
           if (!line.runs || !line.runs.length) {
             targetCtx.font = buildCanvasFont(s, layout.fontSize);
             targetCtx.textAlign = align;
-            if (s.strokeEnabled && s.strokeWidth > 0) {
-              targetCtx.strokeStyle = s.strokeColor;
-              targetCtx.lineWidth = s.strokeWidth * 2;
-              targetCtx.strokeText(line.text, lx, ly);
-            }
             targetCtx.fillStyle = defaultFillStyle;
             targetCtx.fillText(line.text, lx, ly);
             if (patFill) {
@@ -6020,24 +6317,9 @@
             continue;
           }
 
-          // Rich per-character / per-selection runs along shared baseline
           const startX = align === 'center' ? lx - line.width / 2
             : align === 'right' ? lx - line.width : lx;
           targetCtx.textAlign = 'left';
-
-          // Pass 1: stroke for all runs first so stroke never overlaps adjacent letter fill
-          if (s.strokeEnabled && s.strokeWidth > 0) {
-            let curX = startX;
-            targetCtx.strokeStyle = s.strokeColor;
-            targetCtx.lineWidth = s.strokeWidth * 2;
-            for (const run of line.runs) {
-              targetCtx.font = buildRunCanvasFont(s, run);
-              const ry = ly - (Number(run.baselineShift) || 0);
-              drawStringWithTracking(targetCtx, run.text, curX, ry, run.letterSpacing || 0, true);
-              curX += run.width;
-            }
-          }
-          // Pass 2: fill (and optional pattern overlay)
           let curX = startX;
           for (const run of line.runs) {
             targetCtx.font = buildRunCanvasFont(s, run);
@@ -6059,8 +6341,10 @@
 
       function renderRawTextSprite(layer, oversample = 2) {
         const s = layer.style, layout = layer.layout;
+        const fx = s.fx || makeDefaultFx();
         const align = normalizeAlign(layout.align || s.align);
-        const strokePad = (s.strokeEnabled ? s.strokeWidth * 2.4 : 0) + 16;
+        const totalStrokeW = (s.strokeEnabled ? (Number(s.strokeWidth) || 0) : 0) + (fx.stroke2Enabled ? (Number(fx.stroke2Width) || 0) : 0);
+        const strokePad = totalStrokeW * 2.4 + 16;
         const srcW = Math.max(16, Math.ceil(layout.bbox.w + strokePad * 2));
         const srcH = Math.max(16, Math.ceil(layout.bbox.h + strokePad * 2));
         const c = document.createElement('canvas');
@@ -8524,7 +8808,7 @@
         $('inpStrokeWidth').value = s.strokeWidth;
         $('rngMargin').value = s.margin; $('lblMarginVal').textContent = `${s.margin}px`;
 
-        const hasFx = fx.gradEnabled || fx.patternEnabled || fx.shadowEnabled || fx.glowEnabled || fx.motionEnabled;
+        const hasFx = fx.gradEnabled || fx.strokeGradEnabled || fx.stroke2Enabled || fx.patternEnabled || fx.shadowEnabled || fx.glowEnabled || fx.motionEnabled;
         $('btnFxPopover').classList.toggle('active', hasFx || $('fxPopover').classList.contains('open'));
         if ($('btnFxPatternToggle')) {
           $('btnFxPatternToggle').textContent = fx.patternEnabled ? 'Activado' : 'Desactivado';
@@ -8557,6 +8841,53 @@
         $('inpGlowColor').value = fx.glowColor;
         $('inpGlowBlur').value = fx.glowBlur; $('lblGlowBlur').textContent = `${fx.glowBlur}px`;
         $('inpGlowStrength').value = fx.glowStrength; $('lblGlowStrength').textContent = `${fx.glowStrength}×`;
+
+        if ($('btnFxStroke2Toggle')) {
+          const s1On = !!(s.strokeEnabled && Number(s.strokeWidth) > 0);
+          const s2On = !!(fx.stroke2Enabled && Number(fx.stroke2Width) > 0);
+          $('dotStroke1').classList.toggle('on', s1On);
+          $('dotStroke2').classList.toggle('on', s2On);
+          $('pillOrderS1').classList.toggle('on', s1On);
+          $('pillOrderS2').classList.toggle('on', s2On);
+          $('pillOrderS1').textContent = s1On ? `1. Interior (${Math.round(s.strokeWidth)}px)` : '1. Interior';
+          $('pillOrderS2').textContent = s2On ? `2. Exterior (${Math.round(fx.stroke2Width)}px)` : '2. Exterior';
+
+          // Stroke 1 controls (synced with top toolbar)
+          $('btnFxStroke1Toggle').textContent = s.strokeEnabled ? 'Activado' : 'Desactivado';
+          $('btnFxStroke1Toggle').classList.toggle('active', !!s.strokeEnabled);
+          const s1w = Math.round(s.strokeWidth ?? 4);
+          $('rngStroke1Width').value = s1w;
+          if (document.activeElement !== $('inpStroke1Width')) $('inpStroke1Width').value = s1w;
+          const isS1Grad = !!fx.strokeGradEnabled;
+          $('btnStroke1Solid').classList.toggle('active', !isS1Grad);
+          $('btnStroke1Grad').classList.toggle('active', isS1Grad);
+          $('stroke1SolidRow').style.display = isS1Grad ? 'none' : 'flex';
+          $('stroke1GradRow').style.display = isS1Grad ? 'flex' : 'none';
+          $('inpStroke1SolidColor').value = s.strokeColor || '#ffffff';
+          $('inpStroke1GradC1').value = fx.strokeGradColor1 || '#3b0a0a';
+          $('inpStroke1GradC2').value = fx.strokeGradColor2 || '#dc2626';
+          const s1a = Math.round(fx.strokeGradAngle ?? 90);
+          $('rngStroke1GradAngle').value = s1a;
+          if (document.activeElement !== $('inpStroke1GradAngle')) $('inpStroke1GradAngle').value = s1a;
+
+          // Stroke 2 controls
+          $('btnFxStroke2Toggle').textContent = fx.stroke2Enabled ? 'Activado' : 'Desactivado';
+          $('btnFxStroke2Toggle').classList.toggle('active', !!fx.stroke2Enabled);
+          const s2w = Math.round(fx.stroke2Width ?? 5);
+          $('rngStroke2Width').value = s2w;
+          if (document.activeElement !== $('inpStroke2Width')) $('inpStroke2Width').value = s2w;
+          const isS2Grad = fx.stroke2GradEnabled !== false;
+          $('btnStroke2Solid').classList.toggle('active', !isS2Grad);
+          $('btnStroke2Grad').classList.toggle('active', isS2Grad);
+          $('stroke2SolidRow').style.display = isS2Grad ? 'none' : 'flex';
+          $('stroke2GradRow').style.display = isS2Grad ? 'flex' : 'none';
+          $('inpStroke2Color').value = fx.stroke2Color || '#b91c1c';
+          $('inpStroke2GradC1').value = fx.stroke2GradColor1 || '#2a0b0b';
+          $('inpStroke2GradC2').value = fx.stroke2GradColor2 || '#dc2626';
+          const s2a = Math.round(fx.stroke2GradAngle ?? 90);
+          $('rngStroke2GradAngle').value = s2a;
+          if (document.activeElement !== $('inpStroke2GradAngle')) $('inpStroke2GradAngle').value = s2a;
+        }
 
         if ($('btnFxMotionToggle')) {
           $('btnFxMotionToggle').textContent = fx.motionEnabled ? 'Activado' : 'Desactivado';
@@ -10373,6 +10704,7 @@
           state.fxTab = tab.dataset.fxtab;
           document.querySelectorAll('.fx-tab').forEach(t => t.classList.toggle('active', t === tab));
           $('fxPaneGradient').style.display = state.fxTab === 'gradient' ? 'flex' : 'none';
+          $('fxPaneStroke').style.display = state.fxTab === 'stroke' ? 'flex' : 'none';
           $('fxPanePattern').style.display = state.fxTab === 'pattern' ? 'flex' : 'none';
           $('fxPaneShadow').style.display = state.fxTab === 'shadow' ? 'flex' : 'none';
           $('fxPaneGlow').style.display = state.fxTab === 'glow' ? 'flex' : 'none';
@@ -10465,6 +10797,154 @@
       });
 
       $('btnFxGradToggle').addEventListener('click', () => updateFxProp('gradEnabled', !getEditableStyleTarget().fx.gradEnabled, 'Degradado'));
+
+      // Stroke slot switcher (1 · Interior vs 2 · Exterior)
+      const setActiveStrokeSlot = (slot) => {
+        const is2 = slot === 2;
+        $('btnTabStroke1').classList.toggle('active', !is2);
+        $('btnTabStroke2').classList.toggle('active', is2);
+        $('strokePanel1').style.display = is2 ? 'none' : 'flex';
+        $('strokePanel2').style.display = is2 ? 'flex' : 'none';
+      };
+      $('btnTabStroke1').addEventListener('click', () => setActiveStrokeSlot(1));
+      $('btnTabStroke2').addEventListener('click', () => setActiveStrokeSlot(2));
+      $('pillOrderS1').addEventListener('click', () => setActiveStrokeSlot(1));
+      $('pillOrderS2').addEventListener('click', () => setActiveStrokeSlot(2));
+
+      // Stroke 1 (Interior) listeners - synced with top bar
+      $('btnFxStroke1Toggle').addEventListener('click', () => {
+        const cur = getEditableStyleTarget();
+        updateStyleProp('strokeEnabled', !cur.strokeEnabled, false, 'Trazo 1');
+      });
+      const applyStroke1Width = (val, lbl) => {
+        const v = clamp(val, 0, 40);
+        updateStyleProp('strokeEnabled', v > 0, false);
+        updateStyleProp('strokeWidth', v, false, lbl || null);
+      };
+      $('rngStroke1Width').addEventListener('input', (e) => applyStroke1Width(Number(e.target.value)));
+      $('rngStroke1Width').addEventListener('dblclick', () => applyStroke1Width(4, 'Restablecer grosor trazo 1'));
+      $('inpStroke1Width').addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const n = Number(e.target.value);
+        if (isFinite(n)) applyStroke1Width(n);
+      });
+      $('inpStroke1Width').addEventListener('change', (e) => applyStroke1Width(Number(e.target.value) || 0, 'Grosor trazo 1'));
+      $('btnStroke1Solid').addEventListener('click', () => {
+        if (!getEditableStyleTarget().strokeEnabled) updateStyleProp('strokeEnabled', true, false);
+        updateFxProp('strokeGradEnabled', false, 'Trazo 1 sólido');
+      });
+      $('btnStroke1Grad').addEventListener('click', () => {
+        if (!getEditableStyleTarget().strokeEnabled) updateStyleProp('strokeEnabled', true, false);
+        updateFxProp('strokeGradEnabled', true, 'Trazo 1 degradado');
+      });
+      $('inpStroke1SolidColor').addEventListener('input', (e) => {
+        if (!getEditableStyleTarget().strokeEnabled) updateStyleProp('strokeEnabled', true, false);
+        updateStyleProp('strokeColor', e.target.value, false);
+      });
+      $('inpStroke1GradC1').addEventListener('input', (e) => {
+        if (!getEditableStyleTarget().strokeEnabled) updateStyleProp('strokeEnabled', true, false);
+        updateFxProp('strokeGradColor1', e.target.value);
+      });
+      $('inpStroke1GradC2').addEventListener('input', (e) => {
+        if (!getEditableStyleTarget().strokeEnabled) updateStyleProp('strokeEnabled', true, false);
+        updateFxProp('strokeGradColor2', e.target.value);
+      });
+      const applyStroke1Angle = (val, lbl) => {
+        const v = clamp(val, 0, 360);
+        updateFxProp('strokeGradAngle', v, lbl || null);
+      };
+      $('rngStroke1GradAngle').addEventListener('input', (e) => applyStroke1Angle(Number(e.target.value)));
+      $('rngStroke1GradAngle').addEventListener('dblclick', () => applyStroke1Angle(90, 'Restablecer ángulo trazo 1'));
+      $('inpStroke1GradAngle').addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const n = Number(e.target.value);
+        if (isFinite(n)) applyStroke1Angle(n);
+      });
+      $('inpStroke1GradAngle').addEventListener('change', (e) => applyStroke1Angle(Number(e.target.value) || 90, 'Ángulo trazo 1'));
+      $('btnStroke1CopyFillGrad').addEventListener('click', () => {
+        const target = getEditableStyleTarget();
+        const fx = target.fx || makeDefaultFx();
+        fx.strokeGradEnabled = true;
+        fx.strokeGradColor1 = fx.gradColor1 || '#2a0b0b';
+        fx.strokeGradColor2 = fx.gradColor2 || '#dc2626';
+        fx.strokeGradAngle = fx.gradAngle ?? 90;
+        const sel = getSelectedTextLayer();
+        if (sel) {
+          sel.style.strokeEnabled = true;
+          if (!sel.style.strokeWidth) sel.style.strokeWidth = 4;
+          sel.style.fx = { ...fx };
+          rebuildLayerRenderCache(sel);
+          pushHistory('Copiar degradado a trazo 1');
+        } else {
+          state.toolStyle.strokeEnabled = true;
+          state.toolStyle.fx = { ...fx };
+        }
+        syncToolbarUI(); renderLayersUI(); render();
+        showToast('Degradado del relleno copiado al trazo interior.', 'success');
+      });
+
+      // Stroke 2 (Exterior) listeners
+      $('btnFxStroke2Toggle').addEventListener('click', () => updateFxProp('stroke2Enabled', !getEditableStyleTarget().fx.stroke2Enabled, 'Segundo trazo'));
+      const applyStroke2Param = (prop, minV, maxV, val, lbl) => {
+        const v = clamp(val, minV, maxV);
+        if (!getEditableStyleTarget().fx.stroke2Enabled) updateFxProp('stroke2Enabled', true);
+        updateFxProp(prop, v, lbl || null);
+      };
+      $('rngStroke2Width').addEventListener('input', (e) => applyStroke2Param('stroke2Width', 1, 40, Number(e.target.value)));
+      $('rngStroke2Width').addEventListener('dblclick', () => updateFxProp('stroke2Width', 5, 'Restablecer grosor trazo 2'));
+      $('inpStroke2Width').addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const n = Number(e.target.value);
+        if (isFinite(n)) applyStroke2Param('stroke2Width', 1, 40, n);
+      });
+      $('inpStroke2Width').addEventListener('change', (e) => applyStroke2Param('stroke2Width', 1, 40, Number(e.target.value) || 5, 'Grosor trazo 2'));
+      $('btnStroke2Solid').addEventListener('click', () => {
+        if (!getEditableStyleTarget().fx.stroke2Enabled) updateFxProp('stroke2Enabled', true);
+        updateFxProp('stroke2GradEnabled', false, 'Trazo 2 sólido');
+      });
+      $('btnStroke2Grad').addEventListener('click', () => {
+        if (!getEditableStyleTarget().fx.stroke2Enabled) updateFxProp('stroke2Enabled', true);
+        updateFxProp('stroke2GradEnabled', true, 'Trazo 2 degradado');
+      });
+      $('inpStroke2Color').addEventListener('input', (e) => {
+        if (!getEditableStyleTarget().fx.stroke2Enabled) updateFxProp('stroke2Enabled', true);
+        updateFxProp('stroke2Color', e.target.value);
+      });
+      $('inpStroke2GradC1').addEventListener('input', (e) => {
+        if (!getEditableStyleTarget().fx.stroke2Enabled) updateFxProp('stroke2Enabled', true);
+        updateFxProp('stroke2GradColor1', e.target.value);
+      });
+      $('inpStroke2GradC2').addEventListener('input', (e) => {
+        if (!getEditableStyleTarget().fx.stroke2Enabled) updateFxProp('stroke2Enabled', true);
+        updateFxProp('stroke2GradColor2', e.target.value);
+      });
+      $('rngStroke2GradAngle').addEventListener('input', (e) => applyStroke2Param('stroke2GradAngle', 0, 360, Number(e.target.value)));
+      $('rngStroke2GradAngle').addEventListener('dblclick', () => updateFxProp('stroke2GradAngle', 90, 'Restablecer ángulo trazo 2'));
+      $('inpStroke2GradAngle').addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const n = Number(e.target.value);
+        if (isFinite(n)) applyStroke2Param('stroke2GradAngle', 0, 360, n);
+      });
+      $('inpStroke2GradAngle').addEventListener('change', (e) => applyStroke2Param('stroke2GradAngle', 0, 360, Number(e.target.value) || 90, 'Ángulo trazo 2'));
+      $('btnStroke2CopyFillGrad').addEventListener('click', () => {
+        const target = getEditableStyleTarget();
+        const fx = target.fx || makeDefaultFx();
+        fx.stroke2Enabled = true;
+        fx.stroke2GradEnabled = true;
+        fx.stroke2GradColor1 = fx.gradColor1 || '#2a0b0b';
+        fx.stroke2GradColor2 = fx.gradColor2 || '#dc2626';
+        fx.stroke2GradAngle = fx.gradAngle ?? 90;
+        const sel = getSelectedTextLayer();
+        if (sel) {
+          sel.style.fx = { ...fx };
+          rebuildLayerRenderCache(sel);
+          pushHistory('Copiar degradado a trazo 2');
+        } else {
+          state.toolStyle.fx = { ...fx };
+        }
+        syncToolbarUI(); renderLayersUI(); render();
+        showToast('Degradado del relleno copiado al trazo exterior.', 'success');
+      });
       $('inpGradC1').addEventListener('input', (e) => updateFxProp('gradColor1', e.target.value));
       $('inpGradC2').addEventListener('input', (e) => updateFxProp('gradColor2', e.target.value));
       $('btnGradLinear').addEventListener('click', () => updateFxProp('gradType', 'linear'));
