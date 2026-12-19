@@ -3564,6 +3564,29 @@
 
   <div class="toast-stack" id="toastStack"></div>
 
+  <div class="modal-backdrop" id="saveProjectModal">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header">
+        <strong style="font-size:13px;">Guardar proyecto (.zumi.json)</strong>
+        <button class="icon-btn" id="btnCloseSaveProjectModal" type="button" title="Cerrar"><i data-lucide="x" width="14" height="14"></i></button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="saveProjectSummary" style="font-size:11.5px;color:var(--text-secondary);"></div>
+        <div class="prop-field">
+          <label for="inpProjectFileName">Nombre del proyecto</label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="text" id="inpProjectFileName" placeholder="Ej. Cap_05_MiManhwa" style="flex:1;min-width:0;">
+            <span style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;">.zumi.json</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelSaveProject" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnConfirmSaveProject" type="button"><i data-lucide="save" width="13" height="13"></i> Guardar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="studio-tooltip" id="studioTooltip" role="tooltip" hidden></div>
 
   <!-- CONTEXT MENU: CAPAS (RIGHT-CLICK LIKE PHOTOPEA / PHOTOSHOP) -->
@@ -7912,34 +7935,96 @@
           if (!layer.perspectiveEnabled) {
             const wrappedText = layer.layout.lines.map(l => l.text).join('\n');
             const firstLine = layer.layout.lines[0];
+            // Exact center-pivot affine transform matching drawLayerOnContext: T(cx+ox,cy+oy) * R * K(skew) * S * T(-cx,-cy)
+            const cx = layer.layout.bbox.x + layer.layout.bbox.w / 2;
+            const cy = layer.layout.bbox.y + layer.layout.bbox.h / 2;
             const rad = (tr.rotation || 0) * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+            const kx = Math.tan((tr.skewX || 0) * Math.PI / 180);
+            const ky = Math.tan((tr.skewY || 0) * Math.PI / 180);
             const sx = (tr.scaleX || 100) / 100, sy = (tr.scaleY || 100) / 100;
+            const mA = (cos - sin * ky) * sx;
+            const mB = (sin + cos * ky) * sx;
+            const mC = (cos * kx - sin) * sy;
+            const mD = (sin * kx + cos) * sy;
+            const dx0 = firstLine.x - cx, dy0 = firstLine.baselineY - cy;
+            const tx = (cx + ox) + mA * dx0 + mC * dy0;
+            const ty = (cy + oy) + mB * dx0 + mD * dy0;
+
+            const trackingPs = Math.round(((Number(s.letterSpacing) || 0) / Math.max(1, layer.layout.fontSize)) * 1000);
+            const baseShiftPs = Number(s.baselineShift) || 0;
+
             psdLayer.text = {
               text: wrappedText,
-              transform: [cos * sx, sin * sx, -sin * sy, cos * sy, firstLine.x + ox, firstLine.baselineY + oy],
+              transform: [mA, mB, mC, mD, tx, ty],
               antiAlias: 'smooth',
               style: {
                 font: { name: mapToPostScriptFontName(s) }, fontSize: layer.layout.fontSize, leading: layer.layout.lineHeightPx,
                 autoLeading: false, fauxBold: Boolean(s.bold), fauxItalic: Boolean(s.italic),
+                tracking: trackingPs, baselineShift: baseShiftPs,
                 fillColor: hexToRgbObj(fx.gradEnabled ? fx.gradColor1 : s.color)
               },
               paragraphStyle: { justification: normalizeAlign(s.align) }
             };
             if (s.warp && s.warp.type !== 'none') {
-              psdLayer.text.warp = { style: s.warp.type, value: s.warp.bend || 0, perspective: s.warp.distH || 0, perspectiveOther: s.warp.distV || 0, rotate: 'horizontal' };
+              const flipBend = (s.warp.type === 'flag' || s.warp.type === 'wave');
+              psdLayer.text.warp = {
+                style: s.warp.type,
+                value: flipBend ? -(s.warp.bend || 0) : (s.warp.bend || 0),
+                perspective: s.warp.distH || 0,
+                perspectiveOther: s.warp.distV || 0,
+                rotate: 'horizontal'
+              };
             }
+            const makePsdGrad = (c1, c2, name = 'ZumiGrad') => ({
+              name, type: 'solid', smoothness: 1,
+              colorStops: [{ color: hexToRgbObj(c1), location: 0, midpoint: 0.5 }, { color: hexToRgbObj(c2), location: 1, midpoint: 0.5 }],
+              opacityStops: [{ opacity: 1, location: 0, midpoint: 0.5 }, { opacity: 1, location: 1, midpoint: 0.5 }]
+            });
+            const ztToPsAngle = (deg) => {
+              let a = Math.round(90 - (Number(deg ?? 90)));
+              while (a > 180) a -= 360;
+              while (a < -180) a += 360;
+              return a;
+            };
             const effects = {};
-            if (s.strokeEnabled && s.strokeWidth > 0) {
-              effects.stroke = [{ enabled: true, size: { units: 'Pixels', value: s.strokeWidth }, position: 'outside', blendMode: 'normal', opacity: 1, fillType: 'color', color: hexToRgbObj(s.strokeColor) }];
+            const strokesArr = [];
+            const s1W = (s.strokeEnabled && Number(s.strokeWidth) > 0) ? Number(s.strokeWidth) : 0;
+            const s2W = (fx.stroke2Enabled && Number(fx.stroke2Width) > 0) ? Number(fx.stroke2Width) : 0;
+            if (s1W > 0) {
+              if (fx.strokeGradEnabled) {
+                strokesArr.push({
+                  enabled: true, size: { units: 'Pixels', value: s1W }, position: 'outside', blendMode: 'normal', opacity: 1,
+                  fillType: 'gradient', type: 'linear', angle: ztToPsAngle(fx.strokeGradAngle ?? 90),
+                  gradient: makePsdGrad(fx.strokeGradColor1, fx.strokeGradColor2, 'ZumiStroke1')
+                });
+              } else {
+                strokesArr.push({
+                  enabled: true, size: { units: 'Pixels', value: s1W }, position: 'outside', blendMode: 'normal', opacity: 1,
+                  fillType: 'color', color: hexToRgbObj(s.strokeColor)
+                });
+              }
             }
+            if (s2W > 0) {
+              if (fx.stroke2GradEnabled !== false) {
+                strokesArr.push({
+                  enabled: true, size: { units: 'Pixels', value: s1W + s2W }, position: 'outside', blendMode: 'normal', opacity: 1,
+                  fillType: 'gradient', type: 'linear', angle: ztToPsAngle(fx.stroke2GradAngle ?? 90),
+                  gradient: makePsdGrad(fx.stroke2GradColor1, fx.stroke2GradColor2, 'ZumiStroke2')
+                });
+              } else {
+                strokesArr.push({
+                  enabled: true, size: { units: 'Pixels', value: s1W + s2W }, position: 'outside', blendMode: 'normal', opacity: 1,
+                  fillType: 'color', color: hexToRgbObj(fx.stroke2Color || '#b91c1c')
+                });
+              }
+            }
+            if (strokesArr.length > 0) effects.stroke = strokesArr;
             if (fx.gradEnabled) {
               effects.gradientOverlay = [{
-                enabled: true, blendMode: 'normal', opacity: 1, type: fx.gradType === 'radial' ? 'radial' : 'linear', angle: fx.gradAngle || 90,
-                gradient: {
-                  name: 'ZumiGrad', type: 'solid', smoothness: 1,
-                  colorStops: [{ color: hexToRgbObj(fx.gradColor1), location: 0, midpoint: 0.5 }, { color: hexToRgbObj(fx.gradColor2), location: 1, midpoint: 0.5 }],
-                  opacityStops: [{ opacity: 1, location: 0, midpoint: 0.5 }, { opacity: 1, location: 1, midpoint: 0.5 }]
-                }
+                enabled: true, blendMode: 'normal', opacity: 1,
+                type: fx.gradType === 'radial' ? 'radial' : 'linear',
+                angle: ztToPsAngle(fx.gradAngle ?? 90),
+                gradient: makePsdGrad(fx.gradColor1, fx.gradColor2, 'ZumiGrad')
               }];
             }
             if (fx.shadowEnabled) {
@@ -8528,8 +8613,38 @@
         await refreshSavedSessionIndicators(true);
       }
 
-      async function saveProjectJson() {
+      function openSaveProjectModal() {
         saveActivePageState();
+        const pagesCount = Math.max(1, state.pages.length);
+        const totalLayers = state.pages.length
+          ? state.pages.reduce((acc, pg) => acc + (pg.layers ? pg.layers.length : 0), 0)
+          : state.layers.length;
+        const defaultName = sanitizeExportStem(
+          (state.chapterName || state.imageName || 'proyecto').replace(/\.zumi\.json$/i, '').replace(/\.[^.]+$/, ''),
+          'proyecto'
+        );
+        if ($('saveProjectSummary')) {
+          $('saveProjectSummary').textContent = `Se guardarán ${pagesCount} página${pagesCount === 1 ? '' : 's'}, ${totalLayers} capa${totalLayers === 1 ? '' : 's'}, tu guion y tus estilos.`;
+        }
+        const inp = $('inpProjectFileName');
+        if (inp) {
+          inp.value = defaultName;
+          $('saveProjectModal').classList.add('open');
+          setTimeout(() => { inp.focus(); inp.select(); }, 30);
+        }
+      }
+
+      function closeSaveProjectModal() {
+        if ($('saveProjectModal')) $('saveProjectModal').classList.remove('open');
+      }
+
+      async function executeSaveProjectJson(customName = '') {
+        saveActivePageState();
+        const cleaned = sanitizeExportStem(
+          String(customName || '').trim().replace(/\.zumi\.json$/i, '').replace(/\.json$/i, ''),
+          sanitizeExportStem((state.chapterName || state.imageName || 'proyecto').replace(/\.[^.]+$/, ''), 'proyecto')
+        );
+        state.chapterName = cleaned;
         const pagesSnap = state.pages.map(pg => ({
           id: pg.id,
           name: pg.name,
@@ -8537,7 +8652,7 @@
         }));
         const project = {
           app: 'ZumiTyper', version: 4,
-          chapterName: state.chapterName || '',
+          chapterName: cleaned,
           imageName: state.imageName,
           activePageIndex: state.activePageIndex,
           tolerance: state.tolerance,
@@ -8553,11 +8668,15 @@
           layers: cloneLayersSnapshot(),
           pages: pagesSnap
         };
-        const baseName = (state.chapterName || state.imageName || 'capitulo').replace(/\.[^.]+$/, '');
-        const dl = await downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), `${baseName}.zumi.json`);
+        closeSaveProjectModal();
+        const dl = await downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), `${cleaned}.zumi.json`);
         if (dl.status === 'downloaded' || dl.status === 'shared' || dl.status === 'host_saved') {
-          showToast(`Proyecto .zumi.json guardado (${Math.max(1, pagesSnap.length)} pág${pagesSnap.length === 1 ? '' : 's'}).`, 'success');
+          showToast(`Proyecto «${cleaned}.zumi.json» guardado (${Math.max(1, pagesSnap.length)} pág${pagesSnap.length === 1 ? '' : 's'}).`, 'success');
         }
+      }
+
+      function saveProjectJson() {
+        openSaveProjectModal();
       }
 
       function isMobileOrTabletDevice() {
@@ -13544,6 +13663,14 @@
         });
       }
       $('btnSaveProject').addEventListener('click', saveProjectJson);
+      $('btnCloseSaveProjectModal').addEventListener('click', closeSaveProjectModal);
+      $('btnCancelSaveProject').addEventListener('click', closeSaveProjectModal);
+      $('saveProjectModal').addEventListener('click', (e) => { if (e.target === $('saveProjectModal')) closeSaveProjectModal(); });
+      $('btnConfirmSaveProject').addEventListener('click', () => executeSaveProjectJson($('inpProjectFileName').value));
+      $('inpProjectFileName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); executeSaveProjectJson($('inpProjectFileName').value); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeSaveProjectModal(); }
+      });
       function syncPanelToggleButtons() {
         const ws = $('mainWorkspace');
         const isMobile = window.innerWidth <= 960;
@@ -14024,6 +14151,7 @@
           if ($('typerSettingsModal').classList.contains('open')) closeTyperSettingsModal();
           if ($('layerContextMenu').classList.contains('open')) closeLayerContextMenu();
           if ($('duplicateIntoModal').classList.contains('open')) closeDuplicateIntoModal();
+          if ($('saveProjectModal').classList.contains('open')) closeSaveProjectModal();
         }
         if (e.code === 'Space' && !isTyping) { e.preventDefault(); state.spacePressed = true; canvas.style.cursor = 'grab'; return; }
         if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
