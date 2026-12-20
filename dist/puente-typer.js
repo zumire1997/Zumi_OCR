@@ -1,5 +1,5 @@
 'use strict';
-window.ZumiTyperLink=function({$,getData,applyPrefixes,tell}){
+window.ZumiTyperLink=function({$,getData,applyPrefixes,tell,download}){
  let target=null,token='',ready=false,pending=null,sequence=0,overlay=null,frame=null;
  const isDesktopApp=()=>Boolean(window.__TAURI_INTERNALS__||window.__TAURI__);
 
@@ -71,6 +71,23 @@ window.ZumiTyperLink=function({$,getData,applyPrefixes,tell}){
   if(m.type==='zumi-typer-prefixes'){
    try{applyPrefixes(m.prefixes,m.folderName);target.postMessage({type:'zumi-typer-prefixes-result',token,ok:true},'*');}
    catch(e){target.postMessage({type:'zumi-typer-prefixes-result',token,ok:false,error:e.message},'*');}
+  }
+  if(m.type==='zumi-typer-download'){
+   (async()=>{
+    try{
+     const blob=new Blob([m.buffer],{type:m.mimeType||'application/octet-stream'});
+     const fname=String(m.filename||'archivo').replace(/[\\/:*?"<>|]+/g,'_');
+     const dlFn=typeof download==='function'?download:(typeof window.zumiDownload==='function'?window.zumiDownload:null);
+     if(dlFn){
+      await dlFn(blob,fname);
+      target.postMessage({type:'zumi-typer-download-result',token,requestId:m.requestId,ok:true},'*');
+      return;
+     }
+     target.postMessage({type:'zumi-typer-download-result',token,requestId:m.requestId,ok:false,error:'download no conectado en ZumiTyperLink'},'*');
+    }catch(e){
+     target.postMessage({type:'zumi-typer-download-result',token,requestId:m.requestId,ok:false,error:e.message},'*');
+    }
+   })();
   }
  });
 

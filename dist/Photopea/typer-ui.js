@@ -4632,30 +4632,64 @@
         let matchedPages = 0;
         const usedPageIndices = new Set();
 
-        for (let pi = 0; pi < pending.length; pi++) {
-          const sp = pending[pi];
-          let targetIdx = matchLoadedPageIndexForFilename(sp.name, -1);
-          if (targetIdx < 0 || targetIdx >= state.pages.length || usedPageIndices.has(targetIdx)) {
-            if (pi < state.pages.length && !usedPageIndices.has(pi)) targetIdx = pi;
-            else targetIdx = state.pages.findIndex((_, idx) => !usedPageIndices.has(idx));
-          }
-          if (targetIdx < 0 || targetIdx >= state.pages.length) continue;
-          usedPageIndices.add(targetIdx);
-          matchedPages++;
-          await withPageContext(targetIdx, async () => {
+        const prevCtx = {
+          activePageIndex: state.activePageIndex,
+          imageName: state.imageName,
+          imgWidth: state.imgWidth,
+          imgHeight: state.imgHeight,
+          bgCanvas: state.bgCanvas,
+          bgImageData: state.bgImageData,
+          rawCanvas: state.rawCanvas
+        };
+
+        try {
+          for (let pi = 0; pi < pending.length; pi++) {
+            const sp = pending[pi];
+            let targetIdx = matchLoadedPageIndexForFilename(sp.name, -1);
+            if (targetIdx < 0 || targetIdx >= state.pages.length || usedPageIndices.has(targetIdx)) {
+              if (pi < state.pages.length && !usedPageIndices.has(pi)) targetIdx = pi;
+              else targetIdx = state.pages.findIndex((_, idx) => !usedPageIndices.has(idx));
+            }
+            if (targetIdx < 0 || targetIdx >= state.pages.length) continue;
+            usedPageIndices.add(targetIdx);
+            matchedPages++;
+
+            const pg = state.pages[targetIdx];
+            state.activePageIndex = targetIdx;
+            state.imageName = pg.name;
+            state.imgWidth = pg.imgWidth;
+            state.imgHeight = pg.imgHeight;
+            state.bgCanvas = pg.bgCanvas;
+            state.bgImageData = pg.bgImageData;
+            state.rawCanvas = pg.rawCanvas || null;
+
             const rebuiltLayers = (sp.layers || []).map(rebuildProjectLayer);
-            state.pages[targetIdx].layers = rebuiltLayers;
-            state.pages[targetIdx].history = [{ label: 'Abrir proyecto', layers: cloneLayersSnapshotFrom(rebuiltLayers), selectedLayerId: rebuiltLayers[0]?.id || null }];
-            state.pages[targetIdx].historyIndex = 0;
-            state.layers = rebuiltLayers;
+            pg.layers = rebuiltLayers;
+            pg.history = [{ label: 'Abrir proyecto', layers: cloneLayersSnapshotFrom(rebuiltLayers), selectedLayerId: rebuiltLayers[0]?.id || null }];
+            pg.historyIndex = 0;
             totalRestored += rebuiltLayers.length;
-          });
+          }
+        } finally {
+          state.activePageIndex = prevCtx.activePageIndex;
+          state.imageName = prevCtx.imageName;
+          state.imgWidth = prevCtx.imgWidth;
+          state.imgHeight = prevCtx.imgHeight;
+          state.bgCanvas = prevCtx.bgCanvas;
+          state.bgImageData = prevCtx.bgImageData;
+          state.rawCanvas = prevCtx.rawCanvas;
         }
 
         state.pendingProjectPages = null;
         const curIdx = clamp(state.activePageIndex, 0, state.pages.length - 1);
         const curPg = state.pages[curIdx];
         if (curPg) {
+          state.activePageIndex = curIdx;
+          state.imageName = curPg.name;
+          state.imgWidth = curPg.imgWidth;
+          state.imgHeight = curPg.imgHeight;
+          state.bgCanvas = curPg.bgCanvas;
+          state.bgImageData = curPg.bgImageData;
+          state.rawCanvas = curPg.rawCanvas || null;
           state.layers = curPg.layers || [];
           state.history = curPg.history || [];
           state.historyIndex = curPg.historyIndex ?? 0;
@@ -5470,7 +5504,16 @@
         }
         for (const jf of jsonFiles) {
           try {
-            const parsedDrop = normalizeOcrJson(await jf.text());
+            const rawText = await jf.text();
+            const maybeObj = JSON.parse(rawText);
+            if (maybeObj && maybeObj.app === 'ZumiTyper' && (Array.isArray(maybeObj.layers) || Array.isArray(maybeObj.pages))) {
+              const dt = new DataTransfer();
+              dt.items.add(jf);
+              $('fileProjectInput').files = dt.files;
+              $('fileProjectInput').dispatchEvent(new Event('change'));
+              continue;
+            }
+            const parsedDrop = normalizeOcrJson(rawText);
             if (parsedDrop && parsedDrop.multiPage) loadMultiPageOcrResult(parsedDrop, true);
             else loadOcrItems(parsedDrop, true);
           } catch (_) { showToast('No se pudo leer el JSON soltado.', 'error'); }
@@ -5520,7 +5563,7 @@
             const timer = setTimeout(() => {
               pendingHostDownloads.delete(requestId);
               resolve(false);
-            }, 350);
+            }, 15000);
             pendingHostDownloads.set(requestId, (ok) => {
               clearTimeout(timer);
               pendingHostDownloads.delete(requestId);

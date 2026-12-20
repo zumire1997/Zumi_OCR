@@ -2788,7 +2788,8 @@
             const nx = ((dx - extraX) / sw) * 2 - 1;
             let u = nx, v = ny;
             if (warp.type === 'arc') v += bend * 0.72 * (1 - u * u);
-            else if (warp.type === 'arcUpper') v += bend * 0.78 * (1 - u * u) * Math.max(0, 1 - (v + 1) * 0.5);
+            else if (warp.type === 'arch') v += bend * 0.85 * Math.cos(u * Math.PI * 0.5);
+            else if (warp.type === 'arcUpper' || warp.type === 'shellUp') v += bend * 0.78 * (1 - u * u) * Math.max(0, 1 - (v + 1) * 0.5);
             else if (warp.type === 'arcLower') v -= bend * 0.78 * (1 - u * u) * Math.max(0, (v + 1) * 0.5);
             else if (warp.type === 'flag') v += bend * 0.45 * Math.sin(u * Math.PI);
             else if (warp.type === 'wave') v += bend * 0.36 * Math.sin(u * Math.PI * 1.6);
