@@ -558,6 +558,7 @@
         selectedLayerId: null,
         selectedLayerIds: [],
         layerClipboard: [],
+        layerStyleClipboard: null,
         isPanning: false,
         spacePressed: false,
         dragStart: null,

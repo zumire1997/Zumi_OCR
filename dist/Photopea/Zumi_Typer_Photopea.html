@@ -661,6 +661,9 @@
         <button class="tool-rail-btn" id="toolHand" data-tool="hand" data-tip="Mano / Desplazar lienzo (H / Espacio)">
           <i data-lucide="hand" width="15" height="15"></i>
         </button>
+        <button class="tool-rail-btn" id="toolZoom" data-tool="zoom" data-tip="Lupa / Zoom (Z · Clic acerca, Alt+Clic aleja)">
+          <i data-lucide="search" width="15" height="15"></i>
+        </button>
 
         <div class="rail-spacer"></div>
 
@@ -1712,6 +1715,26 @@
       <span class="layer-ctx-left"><i data-lucide="clipboard-paste" width="12" height="12"></i> Pegar capa(s) aquí</span>
       <span class="layer-ctx-kbd">Ctrl+V</span>
     </button>
+    <div class="layer-ctx-sep"></div>
+    <div class="layer-ctx-subwrap" id="ctxLayerStyleWrap">
+      <button class="layer-ctx-item" id="ctxLayerStyleTrigger" type="button">
+        <span class="layer-ctx-left"><i data-lucide="sparkles" width="12" height="12"></i> Estilo de capa</span>
+        <span class="layer-ctx-kbd">›</span>
+      </button>
+      <div class="layer-ctx-submenu" id="ctxLayerStyleSubmenu" role="menu">
+        <button class="layer-ctx-item" id="ctxLayerStyleCopy" type="button">
+          <span class="layer-ctx-left"><i data-lucide="copy" width="12" height="12"></i> Copiar</span>
+          <span class="layer-ctx-kbd">Ctrl+Shift+C</span>
+        </button>
+        <button class="layer-ctx-item" id="ctxLayerStylePaste" type="button">
+          <span class="layer-ctx-left"><i data-lucide="clipboard-paste" width="12" height="12"></i> Pegar</span>
+          <span class="layer-ctx-kbd">Ctrl+Shift+V</span>
+        </button>
+        <button class="layer-ctx-item danger" id="ctxLayerStyleClear" type="button">
+          <span class="layer-ctx-left"><i data-lucide="eraser" width="12" height="12"></i> Limpiar</span>
+        </button>
+      </div>
+    </div>
     <div class="layer-ctx-sep"></div>
     <button class="layer-ctx-item" id="ctxLayerVis" type="button">
       <span class="layer-ctx-left"><i data-lucide="eye" width="12" height="12"></i> <span id="lblCtxLayerVis">Ocultar / Mostrar</span></span>

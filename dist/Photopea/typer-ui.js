@@ -271,7 +271,8 @@
         const toolMeta = {
           select: { icon: 'mouse-pointer-2', tip: 'Herramienta Mover / Seleccionar (V)', group: 'optsGroupText' },
           text: { icon: 'message-square-text', tip: 'Herramienta Texto en globo (T)', group: 'optsGroupText' },
-          hand: { icon: 'hand', tip: 'Herramienta Mano (H)', group: 'optsGroupText' }
+          hand: { icon: 'hand', tip: 'Herramienta Mano (H)', group: 'optsGroupText' },
+          zoom: { icon: 'search', tip: 'Herramienta Lupa / Zoom (Z · Clic acerca, Alt+Clic aleja)', group: 'optsGroupText' }
         };
         document.querySelectorAll('.tool-rail-btn[data-tool]').forEach(b => {
           b.classList.toggle('active', b.dataset.tool === state.activeTool);
@@ -1570,6 +1571,14 @@
         }
       });
 
+      canvas.addEventListener('contextmenu', (e) => {
+        if (state.activeTool === 'zoom') {
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          zoomCentered(1 / 1.25, e.clientX - rect.left, e.clientY - rect.top);
+        }
+      });
+
       canvas.addEventListener('dblclick', (e) => {
         if (typeof typerConfig !== 'undefined' && !typerConfig.doubleClickEdit) return;
         const hit = hitTestLayer(...Object.values(screenToImage(e.clientX, e.clientY)));
@@ -2487,8 +2496,9 @@
       // ============================================================
       // CAPISHOT TOOL SYSTEM, MENUBAR, RIGHT RAIL & DISCLOSURES
       // ============================================================
-      function updateCanvasCursorForTool() {
+      function updateCanvasCursorForTool(altPressed = false) {
         if (state.spacePressed || state.activeTool === 'hand') canvas.style.cursor = 'grab';
+        else if (state.activeTool === 'zoom') canvas.style.cursor = altPressed ? 'zoom-out' : 'zoom-in';
         else if (state.activeTool === 'text' && state.pasteMode) canvas.style.cursor = 'crosshair';
         else if (state.activeTool === 'text' && !state.pasteMode) canvas.style.cursor = 'text';
         else if (state.activeTool === 'perspective') canvas.style.cursor = 'crosshair';
@@ -2976,8 +2986,63 @@
         showToast(pasted.length > 1 ? `${pasted.length} capas pegadas y seleccionadas.` : 'Capa pegada.', 'success');
       }
 
+      function layerHasFxStyle(l) {
+        if (!l || isWatermarkLayer(l) || !l.style) return false;
+        const s = l.style, fx = s.fx || {}, w = s.warp || {};
+        return !!(s.strokeEnabled || fx.gradEnabled || fx.strokeGradEnabled || fx.stroke2Enabled || fx.patternEnabled || fx.shadowEnabled || fx.glowEnabled || fx.motionEnabled || (w.type && w.type !== 'none'));
+      }
+
+      function copyLayerStyleAction() {
+        const sel = getSelectedTextLayer();
+        if (!sel) { showToast('Selecciona una capa de texto para copiar su estilo.', 'info'); return; }
+        const s = sel.style;
+        state.layerStyleClipboard = {
+          color: s.color,
+          strokeEnabled: !!s.strokeEnabled,
+          strokeColor: s.strokeColor,
+          strokeWidth: Number(s.strokeWidth ?? 4),
+          fx: makeDefaultFx(s.fx || {}),
+          warp: makeDefaultWarp(s.warp || {})
+        };
+        showToast('Estilo de capa copiado (degradado, trazos, resplandor, sombra y efectos).', 'success');
+      }
+
+      function pasteLayerStyleAction() {
+        if (!state.layerStyleClipboard) { showToast('Primero copia el estilo de una capa.', 'info'); return; }
+        const targets = getSelectedLayers().filter(l => !isWatermarkLayer(l));
+        if (!targets.length) { showToast('Selecciona al menos una capa de texto para pegar el estilo.', 'info'); return; }
+        const clip = state.layerStyleClipboard;
+        targets.forEach(l => {
+          l.style.color = clip.color;
+          l.style.strokeEnabled = !!clip.strokeEnabled;
+          l.style.strokeColor = clip.strokeColor;
+          l.style.strokeWidth = Number(clip.strokeWidth ?? 4);
+          l.style.fx = makeDefaultFx(clip.fx || {});
+          l.style.warp = makeDefaultWarp(clip.warp || {});
+          rebuildLayerRenderCache(l);
+        });
+        pushHistory(targets.length > 1 ? `Pegar estilo de capa (${targets.length})` : 'Pegar estilo de capa');
+        syncAllUI(); render();
+        showToast(targets.length > 1 ? `Estilo de capa pegado en ${targets.length} capas.` : 'Estilo de capa pegado.', 'success');
+      }
+
+      function clearLayerStyleAction() {
+        const targets = getSelectedLayers().filter(l => !isWatermarkLayer(l));
+        if (!targets.length) return;
+        targets.forEach(l => {
+          l.style.strokeEnabled = false;
+          l.style.fx = makeDefaultFx();
+          l.style.warp = makeDefaultWarp();
+          rebuildLayerRenderCache(l);
+        });
+        pushHistory(targets.length > 1 ? `Limpiar estilo de capa (${targets.length})` : 'Limpiar estilo de capa');
+        syncAllUI(); render();
+        showToast('Estilo de capa limpiado.', 'info');
+      }
+
       function closeLayerContextMenu() {
         if ($('layerContextMenu')) $('layerContextMenu').classList.remove('open');
+        if ($('ctxLayerStyleWrap')) $('ctxLayerStyleWrap').classList.remove('sub-open');
       }
 
       function openLayerContextMenu(clientX, clientY) {
@@ -3000,8 +3065,20 @@
         const mw = menu.offsetWidth || 210, mh = menu.offsetHeight || 220;
         const x = clamp(clientX, 8, Math.max(8, window.innerWidth - mw - 8));
         const y = clamp(clientY, 8, Math.max(8, window.innerHeight - mh - 8));
+        const textTargets = targets.filter(l => !isWatermarkLayer(l));
+        const hasTextSel = textTargets.length > 0;
+        const hasAnyFx = textTargets.some(layerHasFxStyle);
+        if ($('ctxLayerStyleTrigger')) $('ctxLayerStyleTrigger').disabled = !hasTextSel;
+        if ($('ctxLayerStyleCopy')) $('ctxLayerStyleCopy').disabled = !hasTextSel;
+        if ($('ctxLayerStylePaste')) $('ctxLayerStylePaste').disabled = !(hasTextSel && state.layerStyleClipboard);
+        if ($('ctxLayerStyleClear')) $('ctxLayerStyleClear').disabled = !hasAnyFx;
+
         menu.style.left = `${x}px`;
         menu.style.top = `${y}px`;
+        if ($('ctxLayerStyleWrap')) {
+          $('ctxLayerStyleWrap').classList.toggle('open-left', x + mw + 150 > window.innerWidth);
+          $('ctxLayerStyleWrap').classList.remove('sub-open');
+        }
       }
 
       function openDuplicateIntoModal() {
@@ -3104,6 +3181,10 @@
       $('ctxLayerVis').addEventListener('click', () => { closeLayerContextMenu(); toggleSelectedLayersVisibility(); });
       $('ctxLayerLock').addEventListener('click', () => { closeLayerContextMenu(); toggleSelectedLayersLock(); });
       $('ctxLayerDelete').addEventListener('click', () => { closeLayerContextMenu(); deleteSelectedLayerAction(); });
+      if ($('ctxLayerStyleTrigger')) $('ctxLayerStyleTrigger').addEventListener('click', (e) => { e.stopPropagation(); $('ctxLayerStyleWrap').classList.toggle('sub-open'); });
+      if ($('ctxLayerStyleCopy')) $('ctxLayerStyleCopy').addEventListener('click', () => { closeLayerContextMenu(); copyLayerStyleAction(); });
+      if ($('ctxLayerStylePaste')) $('ctxLayerStylePaste').addEventListener('click', () => { closeLayerContextMenu(); pasteLayerStyleAction(); });
+      if ($('ctxLayerStyleClear')) $('ctxLayerStyleClear').addEventListener('click', () => { closeLayerContextMenu(); clearLayerStyleAction(); });
 
       $('btnMenuCopyLayers').addEventListener('click', () => { closeAllMenus(); copySelectedLayersToClipboard(); });
       $('btnMenuPasteLayers').addEventListener('click', () => { closeAllMenus(); pasteLayersFromClipboard(); });
@@ -5440,6 +5521,7 @@
           if (k === 't') { e.preventDefault(); setActiveTool('text'); return; }
           if (k === 'p') { e.preventDefault(); setRightTab('transform', true); return; }
           if (k === 'h') { e.preventDefault(); setActiveTool('hand'); return; }
+          if (k === 'z') { e.preventDefault(); setActiveTool('zoom'); return; }
           if (k === 'r') { e.preventDefault(); toggleRawOverlay(); return; }
         }
         if ((e.ctrlKey || e.metaKey) && !isTyping) {
@@ -5447,6 +5529,14 @@
           if (k === 'z' && e.shiftKey) { e.preventDefault(); restoreHistory(state.historyIndex + 1); return; }
           if (k === 'z') { e.preventDefault(); restoreHistory(state.historyIndex - 1); return; }
           if (k === 'j' && !e.shiftKey) { e.preventDefault(); duplicateSelectedLayerAction(); return; }
+          if (k === 'c' && e.shiftKey) {
+            if (getSelectedTextLayer()) { e.preventDefault(); copyLayerStyleAction(); return; }
+          }
+          if (k === 'v' && e.shiftKey) {
+            if (state.layerStyleClipboard && getSelectedLayers().some(l => !isWatermarkLayer(l))) {
+              e.preventDefault(); pasteLayerStyleAction(); return;
+            }
+          }
           if (k === 'c' && !e.shiftKey) {
             const winSel = window.getSelection ? String(window.getSelection() || '') : '';
             if (!winSel && getSelectedLayers().length > 0) { e.preventDefault(); copySelectedLayersToClipboard(); return; }
@@ -5488,7 +5578,13 @@
           else if (e.key === 'ArrowLeft') { e.preventDefault(); state.panX += panStep; clampPan(); render(); }
         }
       });
-      window.addEventListener('keyup', (e) => { if (e.code === 'Space') { state.spacePressed = false; if (!state.isPanning) updateCanvasCursorForTool(); } });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') { state.spacePressed = false; if (!state.isPanning) updateCanvasCursorForTool(e.altKey); }
+        else if (e.key === 'Alt' && state.activeTool === 'zoom') updateCanvasCursorForTool(false);
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Alt' && state.activeTool === 'zoom') updateCanvasCursorForTool(true);
+      });
 
       stage.addEventListener('dragover', (e) => e.preventDefault());
       stage.addEventListener('drop', async (e) => {
