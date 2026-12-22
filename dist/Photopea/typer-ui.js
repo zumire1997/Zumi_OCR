@@ -337,11 +337,32 @@
         $('selBannerSide').value = state.wmLibrary.bannerSide || 'left';
         $('chkAutoStampWmOnOcr').checked = !!state.wmLibrary.autoStampOnOcr;
 
-        // Selected Watermark Inspector Controls
+        // Selected Watermark Inspector Controls (syncs both Propiedades box & Marcas de agua drawer)
         const selWmBox = $('wmSelectedControls');
+        const activeWmForAlign = (sel && isWatermarkLayer(sel)) ? sel : state.layers.find(l => isWatermarkLayer(l) && l.visible);
+        if ($('lblStudioWmEdgeBadge')) {
+          if (activeWmForAlign) {
+            const stE = getWatermarkEdgeState(activeWmForAlign);
+            $('lblStudioWmEdgeBadge').textContent = stE.labels.length ? `✓ ${stE.labels.join(' · ')}` : `X:${Math.round(stE.bounds.left)} Y:${Math.round(stE.bounds.top)}`;
+            $('lblStudioWmEdgeBadge').style.color = stE.atEdge ? '#6ee7b7' : 'var(--text-muted)';
+          } else {
+            $('lblStudioWmEdgeBadge').textContent = 'Sin marca';
+            $('lblStudioWmEdgeBadge').style.color = 'var(--text-dim)';
+          }
+        }
+        ['btnStudioWmLeft','btnStudioWmCenter','btnStudioWmRight','btnStudioWmTop','btnStudioWmMiddle','btnStudioWmBottom'].forEach(bid => {
+          if ($(bid)) $(bid).disabled = !activeWmForAlign;
+        });
+        if ($('btnCopyWmPosAllPages')) $('btnCopyWmPosAllPages').disabled = !state.layers.some(l => isWatermarkLayer(l));
+
         if (sel && isWatermarkLayer(sel)) {
+          const stE = getWatermarkEdgeState(sel);
           selWmBox.style.display = 'block';
           $('lblSelWmTitle').textContent = sel.text || (sel.wmKind === 'banner' ? 'Banner lateral' : 'Logo / Nombre');
+          if ($('lblSelWmEdgeBadge')) {
+            $('lblSelWmEdgeBadge').textContent = stE.labels.length ? `✓ ${stE.labels.join(' · ')}` : `X:${Math.round(stE.bounds.left)} Y:${Math.round(stE.bounds.top)}`;
+            $('lblSelWmEdgeBadge').style.color = stE.atEdge ? '#6ee7b7' : 'var(--text-muted)';
+          }
           $('rngSelWmOpacity').value = Math.round(sel.wmOpacity ?? 88);
           $('lblSelWmOpacity').textContent = `${Math.round(sel.wmOpacity ?? 88)}%`;
           $('rngSelWmScale').value = Math.round(sel.wmScale ?? 45);
@@ -1123,61 +1144,77 @@
       }
 
       let inlineEditingNewPlaceholder = false;
-      function openInlineEditor(layer, opts = {}) {
-        state.editingLayerId = layer.id;
-        state.textSelection = null;
-        state.inlineLivePreview = false;
-        inlineEditingNewPlaceholder = !!opts.isNewFreeType;
+      let inlineEditorOrigText = '';
+      function positionInlineEditorOverlay(layer) {
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
-        const b = getLayerVisualBounds(layer);
         const s = layer.style;
         const isPersp = !!(layer.perspectiveEnabled && layer.quad);
+        const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
+        const b = (!isPersp && layer.layout && layer.layout.bbox)
+          ? { x: layer.layout.bbox.x + ox, y: layer.layout.bbox.y + oy, w: layer.layout.bbox.w, h: layer.layout.bbox.h }
+          : getLayerVisualBounds(layer);
         const fontPx = Math.max(isPersp ? 13 : 10, (layer.layout ? layer.layout.fontSize : s.fontSize) * state.zoom);
         const topLeft = imageToScreen(b.x, b.y);
         const stageW = stage.clientWidth || 800;
         const stageH = stage.clientHeight || 600;
-        const screenW = Math.min(stageW - 24, Math.max(isPersp ? 150 : 115, b.w * state.zoom + 26));
-        const screenH = Math.min(stageH - 24, Math.max(fontPx * 1.75 + 14, b.h * state.zoom + 18));
+        const screenW = Math.min(stageW - 24, Math.max(isPersp ? 150 : 64, b.w * state.zoom + (isPersp ? 24 : 8)));
+        const screenH = Math.min(stageH - 24, Math.max(fontPx * 1.5 + 8, b.h * state.zoom + (isPersp ? 16 : 8)));
 
-        const clampedLeft = clamp(Math.round(topLeft.x - 12), 10, Math.max(10, stageW - screenW - 10));
-        const clampedTop = clamp(Math.round(topLeft.y - 6), 10, Math.max(10, stageH - screenH - 10));
+        const clampedLeft = clamp(Math.round(topLeft.x - (isPersp ? 12 : 4)), 10, Math.max(10, stageW - screenW - 10));
+        const clampedTop = clamp(Math.round(topLeft.y - (isPersp ? 6 : 4)), 10, Math.max(10, stageH - screenH - 10));
         editor.style.left = clampedLeft + 'px';
         editor.style.top = clampedTop + 'px';
         editor.style.width = Math.round(screenW) + 'px';
         editor.style.height = Math.round(screenH) + 'px';
         const rot = isPersp ? 0 : ((layer.transform && layer.transform.rotation) || 0);
         editor.style.transform = rot ? `rotate(${rot}deg)` : '';
+        ta.style.fontSize = fontPx.toFixed(1) + 'px';
+      }
+
+      function openInlineEditor(layer, opts = {}) {
+        state.editingLayerId = layer.id;
+        state.textSelection = null;
+        inlineEditingNewPlaceholder = !!opts.isNewFreeType;
+        inlineEditorOrigText = layer.text || '';
+        const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
+        const s = layer.style;
+        const isPersp = !!(layer.perspectiveEnabled && layer.quad);
+        // Keep exact live canvas render visible while typing so text NEVER jumps or changes line breaks!
+        state.inlineLivePreview = !isPersp;
+
+        positionInlineEditorOverlay(layer);
 
         ta.value = layer.text;
         ta.style.fontFamily = `"${s.fontFamily}", sans-serif`;
-        ta.style.fontSize = fontPx.toFixed(1) + 'px';
         ta.style.fontWeight = s.bold ? '700' : '400';
         ta.style.fontStyle = s.italic ? 'italic' : 'normal';
         ta.style.textTransform = s.uppercase ? 'uppercase' : 'none';
         ta.style.textAlign = normalizeAlign(s.align);
         ta.style.lineHeight = String(s.lineHeight || 1.16);
         const textColor = (s.fx && s.fx.gradEnabled && s.fx.gradColor1) ? s.fx.gradColor1 : (s.color || '#14141d');
-        ta.style.color = textColor;
-        ta.style.textShadow = s.strokeEnabled && s.strokeWidth > 0 ? `0 0 2px ${s.strokeColor}` : 'none';
 
         // On 4-point perspective surfaces, give a clean readable contrast backdrop so typing/deleting is 100% visible
         if (isPersp) {
           const rgb = hexToRgbObj(textColor);
           const lum = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+          ta.style.color = textColor;
+          ta.style.textShadow = s.strokeEnabled && s.strokeWidth > 0 ? `0 0 2px ${s.strokeColor}` : 'none';
           ta.style.background = lum > 155 ? 'rgba(18, 18, 26, 0.90)' : 'rgba(255, 255, 255, 0.92)';
           ta.style.caretColor = lum > 155 ? '#ffffff' : '#7c5cff';
           ta.style.border = '1.5px solid #8b6ce8';
           ta.style.padding = '5px 7px';
         } else {
-          ta.style.background = 'rgba(255, 255, 255, 0.04)';
+          ta.style.color = 'transparent';
+          ta.style.textShadow = 'none';
+          ta.style.background = 'transparent';
           ta.style.caretColor = '#7c5cff';
-          ta.style.border = '1px dashed rgba(139, 108, 232, 0.85)';
+          ta.style.border = '1px dashed rgba(139, 108, 232, 0.72)';
           ta.style.padding = '2px 4px';
         }
 
         ta.style.opacity = '1';
         editor.style.display = 'block';
-        render(); // Hides underlying canvas text so editing happens directly in-place
+        render();
         ta.focus();
         if (opts.selectAll) ta.select();
         else ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -1188,6 +1225,7 @@
         if (!state.editingLayerId) { editor.style.display = 'none'; inlineEditingNewPlaceholder = false; return; }
         const layer = state.layers.find(l => l.id === state.editingLayerId);
         const wasNew = inlineEditingNewPlaceholder;
+        const origText = inlineEditorOrigText;
         inlineEditingNewPlaceholder = false;
         state.editingLayerId = null;
         state.textSelection = null;
@@ -1200,8 +1238,13 @@
             state.layers = state.layers.filter(l => l.id !== layer.id);
             if (state.selectedLayerId === layer.id) state.selectedLayerId = null;
             syncAllUI();
+          } else if (!saveChanges) {
+            if (layer.text !== origText) {
+              layer.text = origText;
+              computeLayerLayout(layer, false);
+            }
           } else if (saveChanges) {
-            if (newText && (newText !== layer.text || wasNew)) {
+            if (newText && (newText !== origText || wasNew)) {
               layer.text = newText;
               if (layer.lineIndex !== null && state.scriptLines[layer.lineIndex]) {
                 state.scriptLines[layer.lineIndex].text = newText;
@@ -1211,6 +1254,9 @@
               computeLayerLayout(layer, false);
               pushHistory(wasNew ? 'Escribir en globo' : 'Editar texto');
               syncAllUI();
+            } else if (!newText) {
+              layer.text = origText;
+              computeLayerLayout(layer, false);
             }
           }
         }
@@ -1421,14 +1467,16 @@
           const r = state.draggingWmResize;
           const dist = Math.max(12, Math.hypot(pt.x - r.cx, pt.y - r.cy));
           const ratio = clamp(dist / r.startDist, 0.2, 4.5);
-          const nextW = Math.max(24, Math.round(r.origW * ratio));
-          const nextH = Math.max(24, Math.round(r.origH * ratio));
+          const nextW = clamp(Math.round(r.origW * ratio), 24, state.imgWidth);
+          const nextH = clamp(Math.round(r.origH * ratio), 24, state.imgHeight);
           r.layer.x = r.origX - (nextW - r.origW) / 2;
           r.layer.y = r.origY - (nextH - r.origH) / 2;
           r.layer.w = nextW; r.layer.h = nextH;
           r.layer.wmScale = Math.round(clamp(r.origScale * ratio, 5, 300));
+          clampAndSnapWatermarkLayer(r.layer, { snap: !e.altKey });
           $('rngSelWmScale').value = clamp(r.layer.wmScale, 10, 200);
           $('lblSelWmScale').textContent = `${r.layer.wmScale}%`;
+          syncToolbarUI();
           render(); return;
         }
         if (state.draggingTextResize) {
@@ -1507,10 +1555,16 @@
             for (const g of state.draggingLayer.group) {
               g.layer.offsetX = g.origOffX + dx;
               g.layer.offsetY = g.origOffY + dy;
+              if (isWatermarkLayer(g.layer)) clampAndSnapWatermarkLayer(g.layer, { snap: !e.altKey });
             }
           } else {
-            state.draggingLayer.layer.offsetX = state.draggingLayer.origOffX + dx;
-            state.draggingLayer.layer.offsetY = state.draggingLayer.origOffY + dy;
+            const dl = state.draggingLayer.layer;
+            dl.offsetX = state.draggingLayer.origOffX + dx;
+            dl.offsetY = state.draggingLayer.origOffY + dy;
+            if (isWatermarkLayer(dl)) {
+              clampAndSnapWatermarkLayer(dl, { snap: !e.altKey });
+              syncToolbarUI();
+            }
           }
           $('inpOffsetX').value = Math.round(state.draggingLayer.layer.offsetX); $('inpOffsetY').value = Math.round(state.draggingLayer.layer.offsetY);
           render(); return;
@@ -1542,29 +1596,40 @@
 
       window.addEventListener('mouseup', () => {
         if (state.isPanning) { state.isPanning = false; state.dragStart = null; canvas.style.cursor = state.panTool ? 'grab' : (state.pasteMode ? 'crosshair' : 'default'); return; }
-        if (state.draggingWmResize) { state.draggingWmResize = null; pushHistory('Redimensionar marca'); syncAllUI(); return; }
+        if (state.draggingWmResize) { state.draggingWmResize = null; pushHistory('Redimensionar marca'); syncAllUI(); render(); return; }
         if (state.draggingTextResize) { const moved = state.draggingTextResize.moved; state.draggingTextResize = null; if (moved) pushHistory('Ajustar ancho de texto'); syncAllUI(); render(); return; }
         if (state.draggingQuadCorner) { state.draggingQuadCorner = null; pushHistory('Ajustar perspectiva 4 pts'); syncAllUI(); return; }
         if (state.draggingRotation) { state.draggingRotation = null; pushHistory('Rotar texto'); syncAllUI(); return; }
         if (state.draggingLayer) {
           const wasCloned = state.draggingLayer.cloned;
           const wasMoved = state.draggingLayer.moved;
+          const wasWm = isWatermarkLayer(state.draggingLayer.layer);
           state.draggingLayer = null;
           if (wasCloned) { pushHistory('Duplicar capa (Alt+arrastrar)'); syncAllUI(); render(); }
-          else if (wasMoved) { pushHistory('Mover capa'); }
+          else if (wasMoved) { pushHistory('Mover capa'); if (wasWm) render(); }
+          else if (wasWm) { render(); }
           return;
         }
         if (state.draggingBoxDraft) {
           const d = state.draggingBoxDraft; state.draggingBoxDraft = null;
-          const box = (d.w < 30 || d.h < 24) ? { x: d.startX - 120, y: d.startY - 48, w: 240, h: 96 } : { x: d.x, y: d.y, w: d.w, h: d.h };
+          const isClick = (d.w < 30 || d.h < 24);
+          let box;
+          if (isClick) {
+            const det = detectNarrationBox(d.startX, d.startY, state.toolStyle.margin, state.tolerance, null);
+            box = det || { x: d.startX - 120, y: d.startY - 48, w: 240, h: 96 };
+          } else {
+            box = { x: d.x, y: d.y, w: d.w, h: d.h };
+          }
           if (!state.pasteMode) {
             const layer = createTextLayer({ text: 'Lorem Ipsum', mode: 'narration', seedX: box.x + box.w / 2, seedY: box.y + box.h / 2, ocrBox: box, lineIndex: null, styleOverride: resolveStyleWithTopLocks(state.toolStyle) });
+            if (!isClick) { layer.manualBox = true; layer.x = box.x; layer.y = box.y; layer.w = box.w; layer.h = box.h; computeLayerLayout(layer, false); }
             syncAllUI(); render();
             setTimeout(() => openInlineEditor(layer, { selectAll: true, isNewFreeType: true }), 0);
           } else {
             const activeItem = state.scriptLines[state.activeLineIndex];
             const isLine = activeItem && activeItem.type === 'line';
-            createTextLayer({ text: isLine ? activeItem.text : 'Narración', mode: 'narration', seedX: box.x + box.w / 2, seedY: box.y + box.h / 2, ocrBox: box, lineIndex: isLine ? state.activeLineIndex : null });
+            const layer = createTextLayer({ text: isLine ? activeItem.text : 'Narración', mode: 'narration', seedX: box.x + box.w / 2, seedY: box.y + box.h / 2, ocrBox: box, lineIndex: isLine ? state.activeLineIndex : null });
+            if (!isClick) { layer.manualBox = true; layer.x = box.x; layer.y = box.y; layer.w = box.w; layer.h = box.h; computeLayerLayout(layer, false); }
             if (typeof typerConfig === 'undefined' || typerConfig.autoAdvance) advanceToNextDialogueLine();
             pushHistory('Crear caja narración'); syncAllUI(); render();
           }
@@ -4011,11 +4076,13 @@
         const asset = getWmAssetById(sel.assetId, sel.wmKind);
         const sc = clamp(Number(e.target.value) || 45, 5, 300);
         const natW = (asset && asset.naturalW) || sel.w, natH = (asset && asset.naturalH) || sel.h;
-        const nextW = Math.max(24, Math.round(natW * sc / 100));
-        const nextH = Math.max(24, Math.round(natH * sc / 100));
+        const nextW = clamp(Math.round(natW * sc / 100), 24, state.imgWidth);
+        const nextH = clamp(Math.round(natH * sc / 100), 24, state.imgHeight);
         sel.x -= (nextW - sel.w) / 2; sel.y -= (nextH - sel.h) / 2;
         sel.w = nextW; sel.h = nextH; sel.wmScale = sc;
+        clampAndSnapWatermarkLayer(sel, { snap: false });
         $('lblSelWmScale').textContent = `${sc}%`;
+        syncToolbarUI();
         render();
       });
       $('selSelWmBlend').addEventListener('change', (e) => {
@@ -4023,17 +4090,94 @@
         if (!isWatermarkLayer(sel)) return;
         sel.wmBlend = e.target.value; render();
       });
-      $('btnSelWmSnapLeft').addEventListener('click', () => {
-        const sel = getSelectedLayer(); if (!isWatermarkLayer(sel)) return;
-        sel.x = 0; sel.offsetX = 0; pushHistory('Alinear marca a la izquierda'); syncToolbarUI(); render();
-      });
-      $('btnSelWmSnapCenter').addEventListener('click', () => {
-        const sel = getSelectedLayer(); if (!isWatermarkLayer(sel)) return;
-        sel.x = Math.round((state.imgWidth - sel.w) / 2); sel.offsetX = 0; pushHistory('Centrar marca'); syncToolbarUI(); render();
-      });
-      $('btnSelWmSnapRight').addEventListener('click', () => {
-        const sel = getSelectedLayer(); if (!isWatermarkLayer(sel)) return;
-        sel.x = Math.max(0, state.imgWidth - sel.w); sel.offsetX = 0; pushHistory('Alinear marca a la derecha'); syncToolbarUI(); render();
+
+      function alignWatermarkTarget(dir) {
+        let target = getSelectedLayer();
+        if (!isWatermarkLayer(target)) {
+          target = state.layers.find(l => isWatermarkLayer(l) && l.visible) || null;
+          if (target) setSingleSelectedLayer(target.id);
+        }
+        if (!target) { showToast('Primero pega un Banner o Logo en la página.', 'warn'); return; }
+        const rot = (target.transform && target.transform.rotation) || 0;
+        const { bw, bh } = getRotatedBoxSize(target.w, target.h, rot);
+        let cx = target.x + (target.offsetX || 0) + target.w / 2;
+        let cy = target.y + (target.offsetY || 0) + target.h / 2;
+        const labels = {
+          left: 'borde izquierdo', center: 'centro horizontal', right: 'borde derecho',
+          top: 'borde superior', middle: 'centro vertical', bottom: 'borde inferior'
+        };
+        if (dir === 'left') {
+          cx = bw / 2;
+          if (target.wmKind === 'banner') { state.wmLibrary.bannerSide = 'left'; saveWatermarkLibraryToStorage(); }
+        } else if (dir === 'center') {
+          cx = state.imgWidth / 2;
+        } else if (dir === 'right') {
+          cx = Math.max(bw / 2, state.imgWidth - bw / 2);
+          if (target.wmKind === 'banner') { state.wmLibrary.bannerSide = 'right'; saveWatermarkLibraryToStorage(); }
+        } else if (dir === 'top') {
+          cy = bh / 2;
+        } else if (dir === 'middle') {
+          cy = state.imgHeight / 2;
+        } else if (dir === 'bottom') {
+          cy = Math.max(bh / 2, state.imgHeight - bh / 2);
+        }
+        target.x = Math.round(cx - target.w / 2);
+        target.y = Math.round(cy - target.h / 2);
+        target.offsetX = 0;
+        target.offsetY = 0;
+        clampAndSnapWatermarkLayer(target, { snap: false });
+        pushHistory(`Alinear marca (${labels[dir] || dir})`);
+        syncAllUI();
+        render();
+        showToast(`Marca alineada al ${labels[dir] || dir}.`, 'success');
+      }
+
+      $('btnSelWmSnapLeft').addEventListener('click', () => alignWatermarkTarget('left'));
+      $('btnSelWmSnapCenter').addEventListener('click', () => alignWatermarkTarget('center'));
+      $('btnSelWmSnapRight').addEventListener('click', () => alignWatermarkTarget('right'));
+      $('btnSelWmSnapTop').addEventListener('click', () => alignWatermarkTarget('top'));
+      $('btnSelWmSnapMiddle').addEventListener('click', () => alignWatermarkTarget('middle'));
+      $('btnSelWmSnapBottom').addEventListener('click', () => alignWatermarkTarget('bottom'));
+
+      $('btnStudioWmLeft').addEventListener('click', () => alignWatermarkTarget('left'));
+      $('btnStudioWmCenter').addEventListener('click', () => alignWatermarkTarget('center'));
+      $('btnStudioWmRight').addEventListener('click', () => alignWatermarkTarget('right'));
+      $('btnStudioWmTop').addEventListener('click', () => alignWatermarkTarget('top'));
+      $('btnStudioWmMiddle').addEventListener('click', () => alignWatermarkTarget('middle'));
+      $('btnStudioWmBottom').addEventListener('click', () => alignWatermarkTarget('bottom'));
+
+      $('btnCopyWmPosAllPages').addEventListener('click', () => {
+        const srcWms = state.layers.filter(l => isWatermarkLayer(l));
+        if (!srcWms.length) { showToast('No hay marcas en esta página para copiar.', 'warn'); return; }
+        if (state.pages.length <= 1) { showToast('Solo hay 1 página abierta.', 'info'); return; }
+        saveActivePageState();
+        const srcW = Math.max(1, state.imgWidth), srcH = Math.max(1, state.imgHeight);
+        let updatedPages = 0;
+        state.pages.forEach((pg, idx) => {
+          if (idx === state.activePageIndex) return;
+          const dstW = pg.imgWidth || srcW, dstH = pg.imgHeight || srcH;
+          const nonWm = (pg.layers || []).filter(l => !isWatermarkLayer(l));
+          const clonedWms = srcWms.map(sw => {
+            const relX = (sw.x + (sw.offsetX || 0)) / Math.max(1, srcW - sw.w);
+            const relY = (sw.y + (sw.offsetY || 0)) / Math.max(1, srcH - sw.h);
+            const nx = sw.x <= 1 ? 0 : (sw.x + sw.w >= srcW - 1 ? Math.max(0, dstW - sw.w) : Math.round(relX * Math.max(0, dstW - sw.w)));
+            const ny = sw.y <= 1 ? 0 : (sw.y + sw.h >= srcH - 1 ? Math.max(0, dstH - sw.h) : Math.round(relY * Math.max(0, dstH - sw.h)));
+            const copy = {
+              ...sw,
+              id: uid('wmLayer'),
+              x: nx, y: ny, offsetX: 0, offsetY: 0,
+              transform: makeDefaultTransform(sw.transform || {}),
+              style: cloneStyle(sw.style),
+              geometry: null, layout: null, renderCache: null
+            };
+            clampAndSnapWatermarkLayer(copy, { snap: false, imgW: dstW, imgH: dstH });
+            return copy;
+          });
+          pg.layers = [...nonWm, ...clonedWms];
+          updatedPages++;
+        });
+        scheduleSessionAutoSave(600);
+        showToast(`Posición exacta aplicada en ${updatedPages} página(s) más.`, 'success');
       });
 
       // Import / Export Watermarks JSON (100% compatible with Zumi_Typer_Photopea.html!)
@@ -4965,8 +5109,9 @@
       }
 
       $('inlineEditorTextarea').addEventListener('focus', () => {
-        if (state.inlineLivePreview) {
-          state.inlineLivePreview = false;
+        const layer = state.layers.find(l => l.id === state.editingLayerId);
+        if (layer && !(layer.perspectiveEnabled && layer.quad)) {
+          state.inlineLivePreview = true;
           $('inlineEditorTextarea').style.opacity = '1';
           render();
         }
@@ -4983,7 +5128,15 @@
       });
       $('inlineEditorTextarea').addEventListener('input', () => {
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
-        editor.style.height = Math.max(editor.offsetHeight, ta.scrollHeight + 4) + 'px';
+        const layer = state.layers.find(l => l.id === state.editingLayerId);
+        if (layer && !(layer.perspectiveEnabled && layer.quad)) {
+          layer.text = ta.value || ' ';
+          computeLayerLayout(layer, false);
+          positionInlineEditorOverlay(layer);
+          render();
+        } else {
+          editor.style.height = Math.max(editor.offsetHeight, ta.scrollHeight + 4) + 'px';
+        }
         captureInlineTextSelection();
       });
       $('inlineEditorTextarea').addEventListener('keydown', (e) => {
@@ -5565,10 +5718,11 @@
         const sel = getSelectedLayer();
         if (sel && selTargets.length) {
           const step = e.shiftKey ? 10 : 1;
-          if (e.key === 'ArrowLeft') { e.preventDefault(); selTargets.forEach(l => l.offsetX -= step); syncToolbarUI(); render(); }
-          else if (e.key === 'ArrowRight') { e.preventDefault(); selTargets.forEach(l => l.offsetX += step); syncToolbarUI(); render(); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); selTargets.forEach(l => l.offsetY -= step); syncToolbarUI(); render(); }
-          else if (e.key === 'ArrowDown') { e.preventDefault(); selTargets.forEach(l => l.offsetY += step); syncToolbarUI(); render(); }
+          const clampAnyWm = () => selTargets.forEach(l => { if (isWatermarkLayer(l)) clampAndSnapWatermarkLayer(l, { snap: false }); });
+          if (e.key === 'ArrowLeft') { e.preventDefault(); selTargets.forEach(l => l.offsetX -= step); clampAnyWm(); syncToolbarUI(); render(); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); selTargets.forEach(l => l.offsetX += step); clampAnyWm(); syncToolbarUI(); render(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); selTargets.forEach(l => l.offsetY -= step); clampAnyWm(); syncToolbarUI(); render(); }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); selTargets.forEach(l => l.offsetY += step); clampAnyWm(); syncToolbarUI(); render(); }
           else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); state.layers = state.layers.filter(l => l.id !== sel.id); state.selectedLayerId = null; pushHistory('Eliminar capa'); syncAllUI(); render(); }
         } else {
           const panStep = e.shiftKey ? 240 : 85;

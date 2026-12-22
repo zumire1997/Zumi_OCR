@@ -960,12 +960,17 @@
             <div class="wm-selected-box" id="wmSelectedControls">
               <div class="prop-section-title" style="margin-bottom:5px;color:#d6c8ff;">
                 <span id="lblSelWmTitle">Marca seleccionada</span>
-                <span style="text-transform:none;font-weight:400;color:var(--text-muted);">Movible</span>
+                <span id="lblSelWmEdgeBadge" style="text-transform:none;font-weight:600;color:#6ee7b7;">Dentro</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px;">
+                <button class="btn btn-xs" id="btnSelWmSnapLeft" title="Pegar al borde izquierdo (X = 0)">Izq.</button>
+                <button class="btn btn-xs" id="btnSelWmSnapCenter" title="Centrar horizontalmente">Centro H</button>
+                <button class="btn btn-xs" id="btnSelWmSnapRight" title="Pegar al borde derecho">Der.</button>
               </div>
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px;">
-                <button class="btn btn-xs" id="btnSelWmSnapLeft">Izq.</button>
-                <button class="btn btn-xs" id="btnSelWmSnapCenter">Centro</button>
-                <button class="btn btn-xs" id="btnSelWmSnapRight">Der.</button>
+                <button class="btn btn-xs" id="btnSelWmSnapTop" title="Pegar al borde superior (Y = 0)">Arriba</button>
+                <button class="btn btn-xs" id="btnSelWmSnapMiddle" title="Centrar verticalmente">Medio V</button>
+                <button class="btn btn-xs" id="btnSelWmSnapBottom" title="Pegar al borde inferior">Abajo</button>
               </div>
               <div class="prop-field" style="margin-bottom:5px;">
                 <label for="rngSelWmOpacity">Opacidad <span id="lblSelWmOpacity">88%</span></label>
@@ -1083,6 +1088,24 @@
                 </button>
                 <button class="btn btn-xs" id="btnStampBothAllPages">
                   <i data-lucide="copy-plus" width="11" height="11"></i> En todas
+                </button>
+              </div>
+
+              <div class="wm-slot-box" id="studioWmAlignBox">
+                <div class="wm-slot-head">
+                  <span>Alinear marca en imagen</span>
+                  <span id="lblStudioWmEdgeBadge" style="font-size:10px;color:#6ee7b7;font-weight:600;">—</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+                  <button class="btn btn-xs" id="btnStudioWmLeft" title="Alinear al borde izquierdo">Izq.</button>
+                  <button class="btn btn-xs" id="btnStudioWmCenter" title="Centrar horizontalmente">Centro H</button>
+                  <button class="btn btn-xs" id="btnStudioWmRight" title="Alinear al borde derecho">Der.</button>
+                  <button class="btn btn-xs" id="btnStudioWmTop" title="Alinear al borde superior">Arriba</button>
+                  <button class="btn btn-xs" id="btnStudioWmMiddle" title="Centrar verticalmente">Medio V</button>
+                  <button class="btn btn-xs" id="btnStudioWmBottom" title="Alinear al borde inferior">Abajo</button>
+                </div>
+                <button class="btn btn-xs" id="btnCopyWmPosAllPages" style="width:100%;margin-top:2px;" title="Copia la posición y escala de las marcas de esta página a todas las demás">
+                  <i data-lucide="copy-check" width="11" height="11"></i> Aplicar esta posición a todas las págs
                 </button>
               </div>
 

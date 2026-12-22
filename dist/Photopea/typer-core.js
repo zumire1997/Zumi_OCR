@@ -1253,7 +1253,8 @@
                 parts.push({
                   visited: lobeMask, winLeft, winTop, winW, winH,
                   minX: lMinX, maxX: lMaxX, minY: lMinY, maxY: lMaxY,
-                  bw: lbw, bh: lbh, sx: winLeft + (lMinX + lMaxX) / 2, sy: winTop + (lMinY + lMaxY) / 2, pixelCount: cnt
+                  bw: lbw, bh: lbh, maxDist: dt.maxDist,
+                  sx: winLeft + (lMinX + lMaxX) / 2, sy: winTop + (lMinY + lMaxY) / 2, pixelCount: cnt
                 });
               }
             }
@@ -1289,7 +1290,9 @@
           return sliced;
         };
 
-        // STAGE 1 (Capishot-grade): Concave V-Notch Contour Pairing!
+        const { dist, mw, maxDist: regMaxDist } = computeMaskDistanceTransform(visited, winW, minX, minY, bw, bh);
+
+        // STAGE 1 (Capishot-grade): Concave V-Notch Contour Pairing (with true neck-pinch validation so wavy/cloud/spiky bubbles are NEVER sliced!)
         const rawContour = traceOuterContourMask(visited, winW, minX, maxX, minY, maxY);
         const res = resampleClosedBubbleContour(rawContour, 4);
         if (res && res.pts.length >= 24) {
@@ -1319,7 +1322,7 @@
           const notches = [];
           const nmsRad = Math.max(4, Math.round(18 / step));
           for (let i = 0; i < n; i++) {
-            if (turns[i] > -20) continue;
+            if (turns[i] > -24) continue;
             let isMin = true;
             for (let d = -nmsRad; d <= nmsRad; d++) {
               if (d !== 0 && turns[(i + d + n) % n] < turns[i] - 0.1) { isMin = false; break; }
@@ -1328,14 +1331,15 @@
           }
 
           let bestNotchCut = null;
+          const maxNeckLen = Math.max(24, regMaxDist * 1.42);
           for (let a = 0; a < notches.length; a++) {
             for (let b = a + 1; b < notches.length; b++) {
               const na = notches[a], nb = notches[b];
               const di = (nb.idx - na.idx + n) % n;
               const minArc = Math.min(di * step, (n - di) * step);
-              if (minArc < 120) continue;
+              if (minArc < 140) continue;
               const chordLen = Math.hypot(nb.x - na.x, nb.y - na.y);
-              if (chordLen < 6 || chordLen > minArc * 0.72) continue;
+              if (chordLen < 6 || chordLen > maxNeckLen || chordLen > minArc * 0.56) continue;
 
               const samples = Math.max(8, Math.round(chordLen / 2));
               let insideCnt = 0, totalCnt = 0;
@@ -1348,9 +1352,9 @@
 
               const ratio = chordLen / minArc;
               const concStrength = Math.min(na.ang, 110) + Math.min(nb.ang, 110);
-              const score = (concStrength / 140) - ratio * 1.35;
+              const score = (concStrength / 140) - ratio * 1.5;
               if (!bestNotchCut || score > bestNotchCut.score) {
-                bestNotchCut = { x1: na.x, y1: na.y, x2: nb.x, y2: nb.y, score };
+                bestNotchCut = { x1: na.x, y1: na.y, x2: nb.x, y2: nb.y, chordLen, score };
               }
             }
           }
@@ -1359,15 +1363,19 @@
             const sliced = sliceAlongBoundedSegment(bestNotchCut.x1, bestNotchCut.y1, bestNotchCut.x2, bestNotchCut.y2);
             const parts = extractBubbleLobeComponents(sliced, winLeft, winTop, winW, winH, minX, maxX, minY, maxY);
             if (parts.length >= 2) {
-              const out = [];
-              for (const part of parts) out.push(...splitJoinedBubbleRegion(part, depth + 1));
-              return out;
+              const sortedRadii = parts.map(p => p.maxDist || 0).sort((a, b) => b - a);
+              const minLobeDiam = 2 * sortedRadii[1];
+              // True joined bubbles have a neck genuinely narrower than both lobes (<= 72% of smaller lobe diameter)
+              if (bestNotchCut.chordLen <= minLobeDiam * 0.72) {
+                const out = [];
+                for (const part of parts) out.push(...splitJoinedBubbleRegion(part, depth + 1));
+                return out;
+              }
             }
           }
         }
 
         // STAGE 2 (Fallback for smooth hourglass necks without sharp V-corners): Bounded Dual-Peak Shortest Chord
-        const { dist, mw } = computeMaskDistanceTransform(visited, winW, minX, minY, bw, bh);
         const dtAt = (lx, ly) => {
           const rx = Math.round(lx) - minX, ry = Math.round(ly) - minY;
           if (rx < 0 || ry < 0 || rx >= bw || ry >= bh) return 0;
@@ -1462,7 +1470,7 @@
             }
           }
           if (!bestChord) continue;
-          const thresh = cp.hasOcr ? 0.94 : 0.85;
+          const thresh = cp.hasOcr ? 0.86 : 0.72;
           if (bestChord.ratio <= thresh && (!bestCut || bestChord.ratio < bestCut.ratio)) bestCut = bestChord;
         }
         if (!bestCut) return [reg];
@@ -1563,6 +1571,21 @@
         }
         const geom = chosenReg ? buildBubbleGeometryFromRegion(chosenReg, marginPx) : null;
         return geom || createEllipticalFallbackGeometry(seedX, seedY, fallbackBox, marginPx);
+      }
+
+      function detectNarrationBox(seedX, seedY, marginPx, tolerance, fallbackBox) {
+        const reg = floodFillRegion(seedX, seedY, Math.max(20, tolerance), fallbackBox, {
+          preserveSurfaceColor: true,
+          maxRadX: 520,
+          maxRadY: 520
+        });
+        if (!reg || reg.bw < 28 || reg.bh < 20 || reg.bw > 900 || reg.bh > 900) return null;
+        return {
+          x: reg.winLeft + reg.minX,
+          y: reg.winTop + reg.minY,
+          w: reg.bw,
+          h: reg.bh
+        };
       }
 
       // Minimum-area Oriented Bounding Box (Rotating Calipers on Convex Hull) — exact & tail-immune!
@@ -3017,6 +3040,17 @@
           layer.x = Math.min(...xs); layer.y = Math.min(...ys);
           layer.w = Math.max(...xs) - layer.x; layer.h = Math.max(...ys) - layer.y;
         } else if (layer.mode === 'narration') {
+          if (redetectGeometry && !layer.manualBox) {
+            const detBox = detectNarrationBox(layer.seedX, layer.seedY, s.margin, state.tolerance, layer.ocrBox);
+            if (detBox) {
+              layer.x = detBox.x;
+              layer.y = detBox.y;
+              layer.w = detBox.w;
+              layer.h = detBox.h;
+              layer.seedX = detBox.x + detBox.w / 2;
+              layer.seedY = detBox.y + detBox.h / 2;
+            }
+          }
           const box = { x: layer.x, y: layer.y, w: Math.max(24, layer.w), h: Math.max(16, layer.h) };
           if (s.autoFit) {
             let lo = 4, hi = Math.max(s.fontSize, 4), best = null;
@@ -3131,17 +3165,30 @@
         }
 
         const sameKindCount = targetLayers.filter(l => isWatermarkLayer(l) && l.wmKind === asset.kind).length;
+        const isCurrentCanvas = (targetLayers === state.layers && typeof stage !== 'undefined' && stage && state.zoom > 0);
         let x = 0, y = 0;
         if (asset.kind === 'banner') {
           x = state.wmLibrary.bannerSide === 'right' ? Math.max(0, imgW - w) : 0;
-          const basePct = (state.wmLibrary.bannerY ?? 46) / 100;
-          const staggerPct = sameKindCount === 0 ? basePct : ((basePct + sameKindCount * 0.27) % 0.86) + 0.06;
-          y = clamp(Math.round(imgH * staggerPct - h / 2), 8, Math.max(8, imgH - h - 8));
+          if (isCurrentCanvas) {
+            const viewCenterY = (-state.panY + (stage.clientHeight || 600) * 0.45) / state.zoom;
+            const staggerOffset = sameKindCount * Math.min(80, Math.round(h * 0.35 + 16));
+            y = clamp(Math.round(viewCenterY - h / 2 + staggerOffset), 0, Math.max(0, imgH - h));
+          } else {
+            const basePct = (state.wmLibrary.bannerY ?? 46) / 100;
+            const staggerPct = sameKindCount === 0 ? basePct : ((basePct + sameKindCount * 0.27) % 0.86) + 0.06;
+            y = clamp(Math.round(imgH * staggerPct - h / 2), 0, Math.max(0, imgH - h));
+          }
         } else {
-          x = clamp(Math.round(imgW - w - 26), 12, Math.max(12, imgW - w - 12));
-          const basePct = (state.wmLibrary.logoY ?? 88) / 100;
-          const staggerPct = sameKindCount === 0 ? basePct : ((basePct - sameKindCount * 0.25 + 1) % 0.86) + 0.06;
-          y = clamp(Math.round(imgH * staggerPct - h / 2), 12, Math.max(12, imgH - h - 12));
+          x = clamp(Math.round(imgW - w - 20), 0, Math.max(0, imgW - w));
+          if (isCurrentCanvas) {
+            const viewLowerY = (-state.panY + (stage.clientHeight || 600) * 0.72) / state.zoom;
+            const staggerOffset = sameKindCount * Math.min(70, Math.round(h * 0.4 + 14));
+            y = clamp(Math.round(viewLowerY - h / 2 - staggerOffset), 0, Math.max(0, imgH - h));
+          } else {
+            const basePct = (state.wmLibrary.logoY ?? 88) / 100;
+            const staggerPct = sameKindCount === 0 ? basePct : ((basePct - sameKindCount * 0.25 + 1) % 0.86) + 0.06;
+            y = clamp(Math.round(imgH * staggerPct - h / 2), 0, Math.max(0, imgH - h));
+          }
         }
 
         const layer = {
@@ -3180,6 +3227,76 @@
         if (logo) last = createOrUpdateWatermarkLayerOnList(arr, W, H, logo, { replaceSameKind: true });
         if (!pageObj && selectLast && last) state.selectedLayerId = last.id;
         return (banner ? 1 : 0) + (logo ? 1 : 0);
+      }
+
+      function getRotatedBoxSize(w, h, rotDeg) {
+        const rad = ((rotDeg || 0) * Math.PI) / 180;
+        const c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+        return { bw: w * c + h * s, bh: w * s + h * c };
+      }
+
+      function getWatermarkEdgeState(layer, imgW = state.imgWidth, imgH = state.imgHeight) {
+        if (!layer || !isWatermarkLayer(layer)) return { atEdge: false, labels: [], left: false, right: false, top: false, bottom: false, centerX: false };
+        const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
+        const rot = (layer.transform && layer.transform.rotation) || 0;
+        const { bw, bh } = getRotatedBoxSize(layer.w, layer.h, rot);
+        const cx = layer.x + ox + layer.w / 2;
+        const cy = layer.y + oy + layer.h / 2;
+        const left = cx - bw / 2;
+        const right = cx + bw / 2;
+        const top = cy - bh / 2;
+        const bottom = cy + bh / 2;
+        const tol = 1.5;
+        const atLeft = left <= tol;
+        const atRight = Math.abs(right - imgW) <= tol || right >= imgW - tol;
+        const atTop = top <= tol;
+        const atBottom = Math.abs(bottom - imgH) <= tol || bottom >= imgH - tol;
+        const atCenterX = Math.abs(cx - imgW / 2) <= tol;
+        const labels = [];
+        if (atLeft) labels.push('Borde izq.');
+        if (atRight) labels.push('Borde der.');
+        if (atTop) labels.push('Borde sup.');
+        if (atBottom) labels.push('Borde inf.');
+        if (!atLeft && !atRight && atCenterX) labels.push('Centro H');
+        return {
+          atEdge: atLeft || atRight || atTop || atBottom,
+          left: atLeft, right: atRight, top: atTop, bottom: atBottom, centerX: atCenterX,
+          labels,
+          bounds: { left, top, right, bottom, cx, cy, bw, bh }
+        };
+      }
+
+      function clampAndSnapWatermarkLayer(layer, { snap = true, imgW = state.imgWidth, imgH = state.imgHeight } = {}) {
+        if (!layer || !isWatermarkLayer(layer)) return null;
+        const rot = (layer.transform && layer.transform.rotation) || 0;
+        const { bw, bh } = getRotatedBoxSize(layer.w, layer.h, rot);
+        const halfW = bw / 2, halfH = bh / 2;
+        const minCx = Math.min(halfW, imgW / 2);
+        const maxCx = Math.max(halfW, imgW - halfW);
+        const minCy = Math.min(halfH, imgH / 2);
+        const maxCy = Math.max(halfH, imgH - halfH);
+
+        let cx = layer.x + (layer.offsetX || 0) + layer.w / 2;
+        let cy = layer.y + (layer.offsetY || 0) + layer.h / 2;
+
+        if (snap) {
+          const snapTol = Math.max(6, 14 / (state.zoom || 1));
+          if (Math.abs(cx - minCx) <= snapTol) cx = minCx;
+          else if (Math.abs(cx - maxCx) <= snapTol) cx = maxCx;
+          else if (Math.abs(cx - imgW / 2) <= snapTol * 0.75) cx = imgW / 2;
+
+          if (Math.abs(cy - minCy) <= snapTol) cy = minCy;
+          else if (Math.abs(cy - maxCy) <= snapTol) cy = maxCy;
+        }
+
+        cx = clamp(cx, minCx, maxCx);
+        cy = clamp(cy, minCy, maxCy);
+
+        layer.x = Math.round(cx - layer.w / 2);
+        layer.y = Math.round(cy - layer.h / 2);
+        layer.offsetX = 0;
+        layer.offsetY = 0;
+        return getWatermarkEdgeState(layer, imgW, imgH);
       }
 
       function drawWatermarkLayerOnContext(targetCtx, layer) {
@@ -3573,6 +3690,46 @@
             ctx.lineWidth = 1.6 / state.zoom;
             ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
             ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+            ctx.restore();
+          }
+        }
+
+        // Photoshop / Photopea-style Smart Guides: ONLY visible while actively dragging or resizing a watermark
+        const activeDragWm = (state.draggingLayer && isWatermarkLayer(state.draggingLayer.layer))
+          ? state.draggingLayer.layer
+          : ((state.draggingWmResize && isWatermarkLayer(state.draggingWmResize.layer)) ? state.draggingWmResize.layer : null);
+        if (activeDragWm && activeDragWm.visible) {
+          const edgeSt = getWatermarkEdgeState(activeDragWm, state.imgWidth, state.imgHeight);
+          if (edgeSt.labels.length > 0) {
+            ctx.save();
+            ctx.strokeStyle = '#ff3ea5';
+            ctx.lineWidth = 1.5 / state.zoom;
+            if (edgeSt.left) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, state.imgHeight); ctx.stroke(); }
+            if (edgeSt.right) { ctx.beginPath(); ctx.moveTo(state.imgWidth, 0); ctx.lineTo(state.imgWidth, state.imgHeight); ctx.stroke(); }
+            if (edgeSt.top) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(state.imgWidth, 0); ctx.stroke(); }
+            if (edgeSt.bottom) { ctx.beginPath(); ctx.moveTo(0, state.imgHeight); ctx.lineTo(state.imgWidth, state.imgHeight); ctx.stroke(); }
+            if (!edgeSt.left && !edgeSt.right && edgeSt.centerX) {
+              ctx.setLineDash([6 / state.zoom, 5 / state.zoom]);
+              ctx.beginPath(); ctx.moveTo(state.imgWidth / 2, 0); ctx.lineTo(state.imgWidth / 2, state.imgHeight); ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            const badgeTxt = edgeSt.labels.join(' · ');
+            const fs = 11 / state.zoom;
+            ctx.font = `600 ${fs}px Inter, sans-serif`;
+            const tw = ctx.measureText(badgeTxt).width;
+            const padX = 7 / state.zoom, bh = 18 / state.zoom, bwBadge = tw + padX * 2;
+            const bLeft = clamp(edgeSt.bounds.cx - bwBadge / 2, 6 / state.zoom, Math.max(6 / state.zoom, state.imgWidth - bwBadge - 6 / state.zoom));
+            const bTop = clamp(edgeSt.bounds.top - bh - 6 / state.zoom, 6 / state.zoom, Math.max(6 / state.zoom, state.imgHeight - bh - 6 / state.zoom));
+            ctx.fillStyle = 'rgba(24, 16, 28, 0.88)';
+            ctx.strokeStyle = '#ff3ea5';
+            ctx.lineWidth = 1.2 / state.zoom;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(bLeft, bTop, bwBadge, bh, 4 / state.zoom);
+            else ctx.rect(bLeft, bTop, bwBadge, bh);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffd6ec';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(badgeTxt, bLeft + bwBadge / 2, bTop + bh / 2);
             ctx.restore();
           }
         }
