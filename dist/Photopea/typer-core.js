@@ -569,6 +569,10 @@
         editingLayerId: null,
         textSelection: null,
         inlineLivePreview: false,
+        inlineCanvasEdit: false,
+        caretBlinkOn: true,
+        draggingInlineSelect: null,
+        inlineCaretAnchor: null,
         topFloatingZ: 60,
         lastPngEstimateBytes: 0
       };
@@ -1071,19 +1075,37 @@
           }
           sx = bestX; sy = bestY;
         } else if (lumAt(sx, sy) < 130) {
-          let bestLum = lumAt(sx, sy), bestX = sx, bestY = sy;
-          const searchR = fallbackBox ? Math.min(48, Math.floor(Math.min(fallbackBox.w, fallbackBox.h) * 0.35)) : 28;
-          for (let r = 3; r <= searchR; r += 4) {
-            for (let a = 0; a < 16; a++) {
-              const ang = (a / 16) * Math.PI * 2;
-              const nx = clamp(Math.round(sx + Math.cos(ang) * r), 0, W - 1);
-              const ny = clamp(Math.round(sy + Math.sin(ang) * r), 0, H - 1);
+          // Detectar si el clic cayó en un interior oscuro uniforme (cuadro/globo negro) o en un trazo oscuro sobre globo blanco
+          const cIdx0 = (sy * W + sx) * 4;
+          const r0 = data[cIdx0], g0 = data[cIdx0 + 1], b0 = data[cIdx0 + 2];
+          let sameDark = 0, brightNearby = 0, samples = 0;
+          for (let dy = -6; dy <= 6; dy += 2) {
+            for (let dx = -6; dx <= 6; dx += 2) {
+              const nx = clamp(sx + dx, 0, W - 1), ny = clamp(sy + dy, 0, H - 1);
+              const pIdx = (ny * W + nx) * 4;
               const l = lumAt(nx, ny);
-              if (l > bestLum) { bestLum = l; bestX = nx; bestY = ny; }
+              samples++;
+              if (l > 165) brightNearby++;
+              const dr = data[pIdx] - r0, dg = data[pIdx + 1] - g0, db = data[pIdx + 2] - b0;
+              if (dr * dr + dg * dg + db * db <= tolerance * tolerance * 3) sameDark++;
             }
-            if (bestLum > 220) break;
           }
-          sx = bestX; sy = bestY;
+          const isUniformDarkInterior = samples > 0 && (sameDark / samples >= 0.62) && (brightNearby / samples < 0.18);
+          if (!isUniformDarkInterior) {
+            let bestLum = lumAt(sx, sy), bestX = sx, bestY = sy;
+            const searchR = fallbackBox ? Math.min(48, Math.floor(Math.min(fallbackBox.w, fallbackBox.h) * 0.35)) : 28;
+            for (let r = 3; r <= searchR; r += 4) {
+              for (let a = 0; a < 16; a++) {
+                const ang = (a / 16) * Math.PI * 2;
+                const nx = clamp(Math.round(sx + Math.cos(ang) * r), 0, W - 1);
+                const ny = clamp(Math.round(sy + Math.sin(ang) * r), 0, H - 1);
+                const l = lumAt(nx, ny);
+                if (l > bestLum) { bestLum = l; bestX = nx; bestY = ny; }
+              }
+              if (bestLum > 220) break;
+            }
+            sx = bestX; sy = bestY;
+          }
         }
 
         const sIdx = (sy * W + sx) * 4;
@@ -1263,8 +1285,267 @@
         return parts;
       }
 
+      function extractRectBoxComponents(sliced, winLeft, winTop, winW, winH, minX, maxX, minY, maxY) {
+        const seen = new Uint8Array(winW * winH);
+        const q = new Int32Array(winW * winH);
+        const parts = [];
+        for (let ly = minY; ly <= maxY; ly++) {
+          for (let lx = minX; lx <= maxX; lx++) {
+            const startPos = ly * winW + lx;
+            if (!sliced[startPos] || seen[startPos]) continue;
+            let h = 0, t = 0;
+            seen[startPos] = 1; q[t++] = startPos;
+            const lobeMask = new Uint8Array(winW * winH);
+            let lMinX = lx, lMaxX = lx, lMinY = ly, lMaxY = ly, cnt = 0;
+            while (h < t) {
+              const p = q[h++];
+              const px = p % winW, py = (p - px) / winW;
+              lobeMask[p] = 1; cnt++;
+              if (px < lMinX) lMinX = px; if (px > lMaxX) lMaxX = px;
+              if (py < lMinY) lMinY = py; if (py > lMaxY) lMaxY = py;
+              const ns = [px > minX ? p - 1 : -1, px < maxX ? p + 1 : -1, py > minY ? p - winW : -1, py < maxY ? p + winW : -1];
+              for (let k = 0; k < 4; k++) {
+                const np = ns[k];
+                if (np >= 0 && sliced[np] && !seen[np]) { seen[np] = 1; q[t++] = np; }
+              }
+            }
+            const lbw = lMaxX - lMinX + 1, lbh = lMaxY - lMinY + 1;
+            if (cnt >= 520 && lbw >= 28 && lbh >= 20) {
+              parts.push({
+                visited: lobeMask, winLeft, winTop, winW, winH,
+                minX: lMinX, maxX: lMaxX, minY: lMinY, maxY: lMaxY,
+                bw: lbw, bh: lbh,
+                sx: winLeft + (lMinX + lMaxX) / 2, sy: winTop + (lMinY + lMaxY) / 2,
+                pixelCount: cnt
+              });
+            }
+          }
+        }
+        return parts;
+      }
+
+      // Rectilinear joined-box splitter (Z/S stepped boxes, L/T shapes, 3-box chains, side-by-side boxes)
+      // Uses contour rectilinearity, ~90° concave corners + inward bisectors, diagonal corner-to-corner cuts,
+      // and cardinal H/V rays, validated by real rectangular occupancy gain (fill2 - fill1).
+      function splitJoinedRectBoxRegion(reg, depth = 0) {
+        if (!reg || depth >= 4 || reg.bw < 48 || reg.bh < 36) return null;
+        const { visited, winLeft, winTop, winW, winH, minX, maxX, minY, maxY, bw, bh, pixelCount } = reg;
+        const fill1 = pixelCount / Math.max(1, bw * bh);
+        // Already a clean single rectangle (or almost full): never split
+        if (fill1 >= 0.89) return null;
+
+        const rawContour = traceOuterContourMask(visited, winW, minX, maxX, minY, maxY);
+        const res = resampleClosedBubbleContour(rawContour, 4);
+        if (!res || res.pts.length < 24) return null;
+
+        const pts = res.pts.slice();
+        const n = pts.length;
+        // Enforce clockwise orientation in screen coords (Y down => signed area2 > 0, interior to the RIGHT of edge)
+        let area2 = 0;
+        for (let i = 0; i < n; i++) {
+          const a = pts[i], b = pts[(i + 1) % n];
+          area2 += (a.x * b.y - b.x * a.y);
+        }
+        if (area2 < 0) pts.reverse();
+
+        // 1. Measure contour rectilinearity (fraction of local tangents aligned within ~18° of H/V)
+        const tanSpan = 2;
+        let alignedSteps = 0;
+        for (let i = 0; i < n; i++) {
+          const a = pts[(i - tanSpan + n) % n];
+          const b = pts[(i + tanSpan) % n];
+          const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+          const len = Math.hypot(dx, dy);
+          if (len < 1e-4) continue;
+          const minComp = Math.min(dx, dy) / len;
+          if (minComp <= 0.31) alignedSteps++; // sin(18°) ≈ 0.309
+        }
+        const rectilinearity = alignedSteps / n;
+        if (rectilinearity < 0.52) return null;
+
+        const inMask = (lx, ly) => {
+          const ix = Math.round(lx), iy = Math.round(ly);
+          if (ix < minX || ix > maxX || iy < minY || iy > maxY) return false;
+          return !!visited[iy * winW + ix];
+        };
+
+        // 2. Locate ~90° concave corners + inward bisectors
+        // In CW screen coords (Y down), a convex right turn has cross(vIn, vOut) > 0,
+        // and a concave left turn has cross(vIn, vOut) < 0.
+        const arm = clamp(Math.round(14 / Math.max(2, res.step)), 2, 5);
+        const scores = new Float32Array(n);
+        const cornerInfo = new Array(n);
+        for (let i = 0; i < n; i++) {
+          const pPrev = pts[(i - arm + n) % n];
+          const pCurr = pts[i];
+          const pNext = pts[(i + arm) % n];
+          const ix = pCurr.x - pPrev.x, iy = pCurr.y - pPrev.y;
+          const ox = pNext.x - pCurr.x, oy = pNext.y - pCurr.y;
+          const iLen = Math.hypot(ix, iy), oLen = Math.hypot(ox, oy);
+          if (iLen < 4 || oLen < 4) continue;
+          const ux = ix / iLen, uy = iy / iLen;
+          const vx = ox / oLen, vy = oy / oLen;
+          const cross = ux * vy - uy * vx; // negative = concave turn
+          const dot = ux * vx + uy * vy;
+          if (cross < -0.45 && dot > -0.65 && dot < 0.65) {
+            // Confirm at least one arm is close to H/V (rectilinear corner)
+            const inHV = Math.min(Math.abs(ux), Math.abs(uy)) <= 0.38;
+            const outHV = Math.min(Math.abs(vx), Math.abs(vy)) <= 0.38;
+            if (!inHV && !outHV) continue;
+            // Inward bisector points into the interior (right normal of incoming + right normal of outgoing)
+            // Right normal of (dx, dy) in screen coords (Y down) is (-dy, dx)
+            let bx = (-uy) + (-vy);
+            let by = ux + vx;
+            const bLen = Math.hypot(bx, by);
+            if (bLen < 1e-4) continue;
+            bx /= bLen; by /= bLen;
+            // Verify bisector actually enters mask
+            if (!inMask(pCurr.x + bx * 5, pCurr.y + by * 5) && !inMask(pCurr.x + bx * 9, pCurr.y + by * 9)) continue;
+            // Score prefers crisp ~90° concave turns (|dot| near 0, cross near -1)
+            scores[i] = (-cross) * (1 - 0.35 * Math.abs(dot));
+            cornerInfo[i] = { idx: i, x: pCurr.x, y: pCurr.y, bx, by, ux, uy, vx, vy, score: scores[i] };
+          }
+        }
+
+        // Non-maximum suppression along contour
+        const nmsWin = Math.max(3, arm);
+        const corners = [];
+        for (let i = 0; i < n; i++) {
+          if (!cornerInfo[i]) continue;
+          let isPeak = true;
+          for (let d = -nmsWin; d <= nmsWin; d++) {
+            if (d === 0) continue;
+            const j = (i + d + n) % n;
+            if (scores[j] > scores[i] || (scores[j] === scores[i] && j < i)) { isPeak = false; break; }
+          }
+          if (isPeak) corners.push(cornerInfo[i]);
+        }
+        if (corners.length === 0) return null;
+
+        const sliceSegment = (x1, y1, x2, y2) => {
+          const sliced = new Uint8Array(visited);
+          const cdx = x2 - x1, cdy = y2 - y1;
+          const clen = Math.max(1, Math.hypot(cdx, cdy));
+          const cvx = cdx / clen, cvy = cdy / clen;
+          for (let s = -2; s <= clen + 2; s += 0.5) {
+            const px = Math.round(x1 + cvx * s);
+            const py = Math.round(y1 + cvy * s);
+            for (let oy = -1; oy <= 1; oy++) {
+              for (let ox = -1; ox <= 1; ox++) {
+                const nx = px + ox, ny = py + oy;
+                if (nx >= minX && nx <= maxX && ny >= minY && ny <= maxY) sliced[ny * winW + nx] = 0;
+              }
+            }
+          }
+          return sliced;
+        };
+
+        const segmentInsideFraction = (x1, y1, x2, y2) => {
+          const dist = Math.hypot(x2 - x1, y2 - y1);
+          const steps = Math.max(8, Math.round(dist / 3));
+          let inside = 0, total = 0;
+          for (let k = 1; k < steps; k++) {
+            const t = k / steps;
+            if (t < 0.08 || t > 0.92) continue;
+            total++;
+            if (inMask(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) inside++;
+          }
+          return total > 0 ? inside / total : 0;
+        };
+
+        const candidates = [];
+
+        // 3A. Opposite concave corner pairs (cuts stepped Z/S boxes cleanly along overlap diagonal or seam)
+        for (let a = 0; a < corners.length; a++) {
+          for (let b = a + 1; b < corners.length; b++) {
+            const ca = corners[a], cb = corners[b];
+            const dx = cb.x - ca.x, dy = cb.y - ca.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 12) continue;
+            const nx = dx / d, ny = dy / d;
+            // Both inward bisectors should generally face toward the opposite corner
+            const alignA = ca.bx * nx + ca.by * ny;
+            const alignB = cb.bx * (-nx) + cb.by * (-ny);
+            if (alignA < 0.12 || alignB < 0.12) continue;
+            if (segmentInsideFraction(ca.x, ca.y, cb.x, cb.y) < 0.80) continue;
+            candidates.push({ x1: ca.x, y1: ca.y, x2: cb.x, y2: cb.y, kind: 'pair', len: d });
+          }
+        }
+
+        // 3B. Cardinal horizontal / vertical rays from each concave corner (cuts L / T shapes)
+        const cardDirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const c of corners) {
+          for (const [rx, ry] of cardDirs) {
+            // Ray should go into the interior (positive dot with bisector and inside mask right after corner)
+            if (c.bx * rx + c.by * ry < 0.20) continue;
+            if (!inMask(c.x + rx * 5, c.y + ry * 5) && !inMask(c.x + rx * 8, c.y + ry * 8)) continue;
+            let ex = c.x, ey = c.y, dist = 0;
+            const maxRay = Math.max(bw, bh) + 4;
+            for (let s = 4; s <= maxRay; s += 1) {
+              const tx = c.x + rx * s, ty = c.y + ry * s;
+              if (inMask(tx, ty)) { ex = tx; ey = ty; dist = s; }
+              else if (dist >= 12) { break; }
+            }
+            if (dist >= 14 && segmentInsideFraction(c.x, c.y, ex, ey) >= 0.85) {
+              candidates.push({ x1: c.x, y1: c.y, x2: ex, y2: ey, kind: 'ray', len: dist });
+            }
+          }
+        }
+
+        if (candidates.length === 0) return null;
+
+        // 4. Evaluate candidates by real rectangular occupancy gain (fill2 - fill1)
+        let bestParts = null;
+        let bestScore = -Infinity;
+        const maxSide = Math.max(bw, bh);
+
+        for (const cand of candidates) {
+          const sliced = sliceSegment(cand.x1, cand.y1, cand.x2, cand.y2);
+          const parts = extractRectBoxComponents(sliced, winLeft, winTop, winW, winH, minX, maxX, minY, maxY);
+          if (parts.length < 2) continue;
+
+          let totalKept = 0, totalBoxArea = 0, minPartFill = 1, minPartRatio = 1;
+          for (const p of parts) {
+            totalKept += p.pixelCount;
+            const pBox = Math.max(1, p.bw * p.bh);
+            totalBoxArea += pBox;
+            const pf = p.pixelCount / pBox;
+            if (pf < minPartFill) minPartFill = pf;
+            const pr = p.pixelCount / pixelCount;
+            if (pr < minPartRatio) minPartRatio = pr;
+          }
+          // Reject cuts that discard too much area or chip off a tiny sliver (e.g. small bubble bite)
+          if (totalKept < pixelCount * 0.82) continue;
+          if (minPartRatio < 0.14) continue;
+
+          const fill2 = totalKept / Math.max(1, totalBoxArea);
+          const gain = fill2 - fill1;
+          // Require meaningful rectangular fill improvement and solid resulting boxes
+          if (gain < 0.085) continue;
+          if (fill2 < 0.72) continue;
+          // For 2-part splits, avoid slicing into irregular fragments unless one part is still a multi-box chain
+          if (parts.length === 2 && minPartFill < 0.56) continue;
+
+          const pairBonus = cand.kind === 'pair' ? 0.03 : 0;
+          const lenPenalty = (cand.len / Math.max(1, maxSide)) * 0.04;
+          const score = gain + minPartFill * 0.18 + pairBonus - lenPenalty;
+          if (score > bestScore) {
+            bestScore = score;
+            bestParts = parts;
+          }
+        }
+
+        if (!bestParts) return null;
+        const out = [];
+        for (const p of bestParts) out.push(...splitJoinedBubbleRegion(p, depth + 1));
+        return out;
+      }
+
       function splitJoinedBubbleRegion(reg, depth = 0) {
         if (!reg || depth >= 4 || reg.bw < 48 || reg.bh < 48) return [reg];
+        // Stage 0: Rectilinear joined-box splitter (Z/S stepped boxes, L/T shapes, 3-box chains)
+        const rectParts = splitJoinedRectBoxRegion(reg, depth);
+        if (rectParts && rectParts.length >= 2) return rectParts;
         const { visited, winLeft, winTop, winW, winH, minX, maxX, minY, maxY, bw, bh } = reg;
         const inMask = (lx, ly) => {
           const ix = Math.round(lx), iy = Math.round(ly);
@@ -1580,11 +1861,40 @@
           maxRadY: 520
         });
         if (!reg || reg.bw < 28 || reg.bh < 20 || reg.bw > 900 || reg.bh > 900) return null;
+
+        const subRegs = splitJoinedBubbleRegion(reg);
+        const lxSeed = Math.round(seedX) - reg.winLeft;
+        const lySeed = Math.round(seedY) - reg.winTop;
+
+        let chosen = subRegs.find(sr =>
+          lxSeed >= sr.minX && lxSeed <= sr.maxX &&
+          lySeed >= sr.minY && lySeed <= sr.maxY &&
+          sr.visited[lySeed * sr.winW + lxSeed]
+        );
+
+        if (!chosen && fallbackBox) {
+          let bestOverlap = -1;
+          for (const sr of subRegs) {
+            const rx = sr.winLeft + sr.minX, ry = sr.winTop + sr.minY;
+            const ox = Math.max(0, Math.min(rx + sr.bw, fallbackBox.x + fallbackBox.w) - Math.max(rx, fallbackBox.x));
+            const oy = Math.max(0, Math.min(ry + sr.bh, fallbackBox.y + fallbackBox.h) - Math.max(ry, fallbackBox.y));
+            const area = ox * oy;
+            if (area > bestOverlap) { bestOverlap = area; chosen = sr; }
+          }
+        }
+        if (!chosen) {
+          let bestDist = Infinity;
+          for (const sr of subRegs) {
+            const d = Math.hypot(sr.sx - seedX, sr.sy - seedY);
+            if (d < bestDist) { bestDist = d; chosen = sr; }
+          }
+        }
+        const r = chosen || reg;
         return {
-          x: reg.winLeft + reg.minX,
-          y: reg.winTop + reg.minY,
-          w: reg.bw,
-          h: reg.bh
+          x: r.winLeft + r.minX,
+          y: r.winTop + r.minY,
+          w: r.bw,
+          h: r.bh
         };
       }
 
@@ -2960,7 +3270,8 @@
 
       function computeLayerLayout(layer, redetectGeometry = false) {
         const s = layer.style;
-        const text = (layer.text || '').trim() || '...';
+        const isEditingNow = (state.editingLayerId === layer.id);
+        const text = isEditingNow ? (layer.text || '') : ((layer.text || '').trim() || '...');
 
         if (layer.mode === 'bubble') {
           if (redetectGeometry || !layer.geometry) {
@@ -3236,7 +3547,7 @@
       }
 
       function getWatermarkEdgeState(layer, imgW = state.imgWidth, imgH = state.imgHeight) {
-        if (!layer || !isWatermarkLayer(layer)) return { atEdge: false, labels: [], left: false, right: false, top: false, bottom: false, centerX: false };
+        if (!layer || !isWatermarkLayer(layer)) return { atEdge: false, labels: [], left: false, right: false, top: false, bottom: false, centerX: false, centerY: false };
         const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
         const rot = (layer.transform && layer.transform.rotation) || 0;
         const { bw, bh } = getRotatedBoxSize(layer.w, layer.h, rot);
@@ -3246,56 +3557,44 @@
         const right = cx + bw / 2;
         const top = cy - bh / 2;
         const bottom = cy + bh / 2;
-        const tol = 1.5;
-        const atLeft = left <= tol;
-        const atRight = Math.abs(right - imgW) <= tol || right >= imgW - tol;
-        const atTop = top <= tol;
-        const atBottom = Math.abs(bottom - imgH) <= tol || bottom >= imgH - tol;
+        const tol = Math.max(2, 3 / (state.zoom || 1));
+        const atLeft = Math.abs(left) <= tol;
+        const atRight = Math.abs(right - imgW) <= tol;
+        const atTop = Math.abs(top) <= tol;
+        const atBottom = Math.abs(bottom - imgH) <= tol;
         const atCenterX = Math.abs(cx - imgW / 2) <= tol;
+        const atCenterY = Math.abs(cy - imgH / 2) <= tol;
         const labels = [];
         if (atLeft) labels.push('Borde izq.');
         if (atRight) labels.push('Borde der.');
         if (atTop) labels.push('Borde sup.');
         if (atBottom) labels.push('Borde inf.');
         if (!atLeft && !atRight && atCenterX) labels.push('Centro H');
+        if (!atTop && !atBottom && atCenterY) labels.push('Medio V');
         return {
           atEdge: atLeft || atRight || atTop || atBottom,
-          left: atLeft, right: atRight, top: atTop, bottom: atBottom, centerX: atCenterX,
+          left: atLeft, right: atRight, top: atTop, bottom: atBottom, centerX: atCenterX, centerY: atCenterY,
           labels,
           bounds: { left, top, right, bottom, cx, cy, bw, bh }
         };
       }
 
-      function clampAndSnapWatermarkLayer(layer, { snap = true, imgW = state.imgWidth, imgH = state.imgHeight } = {}) {
+      function commitWatermarkPosition(layer, imgW = state.imgWidth, imgH = state.imgHeight) {
         if (!layer || !isWatermarkLayer(layer)) return null;
-        const rot = (layer.transform && layer.transform.rotation) || 0;
-        const { bw, bh } = getRotatedBoxSize(layer.w, layer.h, rot);
-        const halfW = bw / 2, halfH = bh / 2;
-        const minCx = Math.min(halfW, imgW / 2);
-        const maxCx = Math.max(halfW, imgW - halfW);
-        const minCy = Math.min(halfH, imgH / 2);
-        const maxCy = Math.max(halfH, imgH - halfH);
-
-        let cx = layer.x + (layer.offsetX || 0) + layer.w / 2;
-        let cy = layer.y + (layer.offsetY || 0) + layer.h / 2;
-
-        if (snap) {
-          const snapTol = Math.max(6, 14 / (state.zoom || 1));
-          if (Math.abs(cx - minCx) <= snapTol) cx = minCx;
-          else if (Math.abs(cx - maxCx) <= snapTol) cx = maxCx;
-          else if (Math.abs(cx - imgW / 2) <= snapTol * 0.75) cx = imgW / 2;
-
-          if (Math.abs(cy - minCy) <= snapTol) cy = minCy;
-          else if (Math.abs(cy - maxCy) <= snapTol) cy = maxCy;
+        const ox = layer.offsetX || 0;
+        const oy = layer.offsetY || 0;
+        if (ox !== 0 || oy !== 0) {
+          layer.x = Math.round(layer.x + ox);
+          layer.y = Math.round(layer.y + oy);
+          layer.offsetX = 0;
+          layer.offsetY = 0;
         }
+        return getWatermarkEdgeState(layer, imgW, imgH);
+      }
 
-        cx = clamp(cx, minCx, maxCx);
-        cy = clamp(cy, minCy, maxCy);
-
-        layer.x = Math.round(cx - layer.w / 2);
-        layer.y = Math.round(cy - layer.h / 2);
-        layer.offsetX = 0;
-        layer.offsetY = 0;
+      function clampAndSnapWatermarkLayer(layer, { imgW = state.imgWidth, imgH = state.imgHeight } = {}) {
+        // Arrastre y posicionamiento 100 % libres: sin imán ni recorte forzoso ni mutación durante el arrastre
+        if (!layer || !isWatermarkLayer(layer)) return null;
         return getWatermarkEdgeState(layer, imgW, imgH);
       }
 
@@ -3455,6 +3754,278 @@
         }
         const b = layer.mode === 'narration' ? layer : layer.layout.bbox;
         return { x: b.x + b.w / 2 + ox, y: b.y + b.h / 2 + oy };
+      }
+
+      function getLayerLocalToImageMatrix(layer) {
+        const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
+        const tr = layer.transform || makeDefaultTransform();
+        const cx = layer.layout ? (layer.layout.bbox.x + layer.layout.bbox.w / 2) : (layer.x + layer.w / 2);
+        const cy = layer.layout ? (layer.layout.bbox.y + layer.layout.bbox.h / 2) : (layer.y + layer.h / 2);
+        let m = new DOMMatrix().translate(cx + ox, cy + oy);
+        if (tr.rotation) m = m.rotate(tr.rotation);
+        if (tr.skewX || tr.skewY) {
+          m = m.multiply(new DOMMatrix([1, Math.tan((tr.skewY || 0) * Math.PI / 180), Math.tan((tr.skewX || 0) * Math.PI / 180), 1, 0, 0]));
+        }
+        if ((tr.scaleX && tr.scaleX !== 100) || (tr.scaleY && tr.scaleY !== 100)) {
+          m = m.scale((tr.scaleX || 100) / 100, (tr.scaleY || 100) / 100);
+        }
+        return m.translate(-cx, -cy);
+      }
+
+      function imageToLayerLocal(layer, ix, iy) {
+        try {
+          const inv = getLayerLocalToImageMatrix(layer).inverse();
+          const p = inv.transformPoint(new DOMPoint(ix, iy));
+          return { x: p.x, y: p.y };
+        } catch (_) {
+          return { x: ix - (layer.offsetX || 0), y: iy - (layer.offsetY || 0) };
+        }
+      }
+
+      function buildLayoutEditMap(layer) {
+        if (!layer || !layer.layout || !Array.isArray(layer.layout.lines)) return null;
+        const s = layer.style;
+        const layout = layer.layout;
+        const align = normalizeAlign(layout.align || s.align);
+        const rawText = layer.text || '';
+        const displayFull = s.uppercase ? rawText.toUpperCase() : rawText;
+        const baseFs = layout.fontSize || s.fontSize || 24;
+
+        let cursor = 0;
+        const linesOut = [];
+        const allRealGlyphs = [];
+
+        measureCtx.textBaseline = 'alphabetic';
+        measureCtx.textAlign = 'left';
+        measureCtx.font = buildCanvasFont(s, baseFs);
+        const defaultSpaceW = Math.max(4, measureCtx.measureText(' ').width);
+
+        for (let li = 0; li < layout.lines.length; li++) {
+          const line = layout.lines[li];
+          const str = line.text || '';
+          const startX = align === 'center' ? line.x - line.width / 2
+            : align === 'right' ? line.x - line.width : line.x;
+
+          let maxAsc = baseFs * 0.74, maxDesc = baseFs * 0.22;
+          const glyphs = [];
+
+          if (line.runs && line.runs.length) {
+            let curX = startX;
+            let ci = 0;
+            for (let ri = 0; ri < line.runs.length; ri++) {
+              const run = line.runs[ri];
+              measureCtx.font = buildRunCanvasFont(s, run);
+              const mRun = measureCtx.measureText(run.text || 'A');
+              const shift = Number(run.baselineShift) || 0;
+              const asc = (mRun.actualBoundingBoxAscent || run.fontSize * 0.74) + Math.max(0, shift);
+              const desc = (mRun.actualBoundingBoxDescent || run.fontSize * 0.22) + Math.max(0, -shift);
+              if (asc > maxAsc) maxAsc = asc;
+              if (desc > maxDesc) maxDesc = desc;
+              const tr = Number(run.letterSpacing) || 0;
+              for (let k = 0; k < run.text.length; k++, ci++) {
+                const ch = run.text[k];
+                const isAutoHyphen = (ci === str.length - 1 && ch === '-' && (cursor >= displayFull.length || displayFull[cursor] !== '-'));
+                let srcIdx = -1;
+                if (!isAutoHyphen) {
+                  let probe = cursor;
+                  while (probe < displayFull.length && displayFull[probe] !== ch && /\s/.test(displayFull[probe])) probe++;
+                  if (probe < displayFull.length && displayFull[probe] === ch) {
+                    srcIdx = probe;
+                    cursor = probe + 1;
+                  }
+                }
+                const cw = measureCtx.measureText(ch).width;
+                const x0 = curX;
+                const x1 = curX + cw;
+                const isLastCharOfLine = (ri === line.runs.length - 1 && k === run.text.length - 1);
+                curX = x1 + (isLastCharOfLine ? 0 : tr);
+                const g = { ci, ch, srcIdx, isAutoHyphen, x0, x1, lineIdx: li };
+                glyphs.push(g);
+                if (srcIdx >= 0) allRealGlyphs.push(g);
+              }
+            }
+          } else {
+            measureCtx.font = buildCanvasFont(s, baseFs);
+            const mLine = measureCtx.measureText(str || 'A');
+            maxAsc = mLine.actualBoundingBoxAscent || baseFs * 0.74;
+            maxDesc = mLine.actualBoundingBoxDescent || baseFs * 0.22;
+            for (let ci = 0; ci < str.length; ci++) {
+              const ch = str[ci];
+              const isAutoHyphen = (ci === str.length - 1 && ch === '-' && (cursor >= displayFull.length || displayFull[cursor] !== '-'));
+              let srcIdx = -1;
+              if (!isAutoHyphen) {
+                let probe = cursor;
+                while (probe < displayFull.length && displayFull[probe] !== ch && /\s/.test(displayFull[probe])) probe++;
+                if (probe < displayFull.length && displayFull[probe] === ch) {
+                  srcIdx = probe;
+                  cursor = probe + 1;
+                }
+              }
+              const x0 = startX + measureCtx.measureText(str.slice(0, ci)).width;
+              const x1 = startX + measureCtx.measureText(str.slice(0, ci + 1)).width;
+              const g = { ci, ch, srcIdx, isAutoHyphen, x0, x1, lineIdx: li };
+              glyphs.push(g);
+              if (srcIdx >= 0) allRealGlyphs.push(g);
+            }
+          }
+
+          const topY = line.baselineY - maxAsc - 2;
+          const botY = line.baselineY + maxDesc + 2;
+          let firstSrc = -1, lastSrc = -1;
+          for (const g of glyphs) {
+            g.topY = topY; g.botY = botY;
+            if (g.srcIdx >= 0) {
+              if (firstSrc < 0) firstSrc = g.srcIdx;
+              lastSrc = g.srcIdx;
+            }
+          }
+          let emptySrcIdx = -1;
+          if (glyphs.length === 0) {
+            if (cursor < displayFull.length && displayFull[cursor] === '\n') cursor++;
+            emptySrcIdx = Math.min(cursor, rawText.length);
+          }
+          linesOut.push({
+            lineIdx: li, startX, endX: startX + line.width,
+            topY, botY, baselineY: line.baselineY,
+            glyphs, firstSrc, lastSrc, emptySrcIdx
+          });
+        }
+        return { rawText, lines: linesOut, allRealGlyphs, spaceW: defaultSpaceW };
+      }
+
+      function getCaretVisualPos(editMap, pos) {
+        if (!editMap || !editMap.lines.length) return null;
+        const p = clamp(pos || 0, 0, editMap.rawText.length);
+
+        const exact = editMap.allRealGlyphs.find(g => g.srcIdx === p);
+        if (exact) {
+          return { x: exact.x0, topY: exact.topY, botY: exact.botY, lineIdx: exact.lineIdx };
+        }
+
+        const emptyLine = editMap.lines.find(ln => ln.glyphs.length === 0 && ln.emptySrcIdx === p);
+        if (emptyLine) {
+          return { x: emptyLine.startX, topY: emptyLine.topY, botY: emptyLine.botY, lineIdx: emptyLine.lineIdx };
+        }
+
+        let prev = null;
+        for (let i = editMap.allRealGlyphs.length - 1; i >= 0; i--) {
+          if (editMap.allRealGlyphs[i].srcIdx < p) { prev = editMap.allRealGlyphs[i]; break; }
+        }
+        if (prev) {
+          const between = editMap.rawText.slice(prev.srcIdx + 1, p);
+          const nlCount = (between.match(/\n/g) || []).length;
+          if (nlCount > 0) {
+            const targetLi = clamp(prev.lineIdx + nlCount, 0, editMap.lines.length - 1);
+            const tLine = editMap.lines[targetLi];
+            const afterNl = between.slice(between.lastIndexOf('\n') + 1);
+            return { x: tLine.startX + afterNl.length * editMap.spaceW, topY: tLine.topY, botY: tLine.botY, lineIdx: targetLi };
+          }
+          const extraSpaces = (p > prev.srcIdx + 1) ? Math.min(6, p - (prev.srcIdx + 1)) : 0;
+          return { x: prev.x1 + extraSpaces * editMap.spaceW, topY: prev.topY, botY: prev.botY, lineIdx: prev.lineIdx };
+        }
+
+        const firstLine = editMap.lines[0];
+        return { x: firstLine.startX, topY: firstLine.topY, botY: firstLine.botY, lineIdx: 0 };
+      }
+
+      function hitTestInlineTextCaret(layer, ix, iy) {
+        const editMap = buildLayoutEditMap(layer);
+        if (!editMap || !editMap.lines.length) return (layer.text || '').length;
+        const lp = imageToLayerLocal(layer, ix, iy);
+
+        let chosenLine = editMap.lines[0], bestDistY = Infinity;
+        for (const ln of editMap.lines) {
+          const midY = (ln.topY + ln.botY) / 2;
+          const dy = (lp.y >= ln.topY && lp.y <= ln.botY) ? 0 : Math.abs(lp.y - midY);
+          if (dy < bestDistY) { bestDistY = dy; chosenLine = ln; }
+        }
+
+        const real = chosenLine.glyphs.filter(g => g.srcIdx >= 0);
+        if (!real.length) {
+          return chosenLine.emptySrcIdx >= 0 ? chosenLine.emptySrcIdx : editMap.rawText.length;
+        }
+        if (lp.x <= real[0].x0) return real[0].srcIdx;
+        for (let i = 0; i < real.length; i++) {
+          const g = real[i];
+          if (lp.x <= (g.x0 + g.x1) / 2) return g.srcIdx;
+        }
+        return Math.min(editMap.rawText.length, real[real.length - 1].srcIdx + 1);
+      }
+
+      function isPointInsideEditingLayer(layer, ix, iy) {
+        if (!layer || !layer.layout || !layer.layout.bbox) return false;
+        const lp = imageToLayerLocal(layer, ix, iy);
+        const bb = layer.layout.bbox;
+        const pad = Math.max(18, 22 / (state.zoom || 1));
+        return lp.x >= bb.x - pad && lp.x <= bb.x + bb.w + pad && lp.y >= bb.y - pad && lp.y <= bb.y + bb.h + pad;
+      }
+
+      function drawCanvasInlineEditOverlay(targetCtx, layer) {
+        const ta = $('inlineEditorTextarea');
+        if (!ta || !layer || !layer.layout) return;
+        const editMap = buildLayoutEditMap(layer);
+        if (!editMap) return;
+        const selStart = clamp(ta.selectionStart || 0, 0, editMap.rawText.length);
+        const selEnd = clamp(ta.selectionEnd || 0, 0, editMap.rawText.length);
+        const tr = layer.transform || makeDefaultTransform();
+        const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
+        const cx = layer.layout.bbox.x + layer.layout.bbox.w / 2;
+        const cy = layer.layout.bbox.y + layer.layout.bbox.h / 2;
+
+        targetCtx.save();
+        targetCtx.translate(cx + ox, cy + oy);
+        if (tr.rotation) targetCtx.rotate(tr.rotation * Math.PI / 180);
+        if (tr.skewX || tr.skewY) targetCtx.transform(1, Math.tan((tr.skewY || 0) * Math.PI / 180), Math.tan((tr.skewX || 0) * Math.PI / 180), 1, 0, 0);
+        if ((tr.scaleX && tr.scaleX !== 100) || (tr.scaleY && tr.scaleY !== 100)) targetCtx.scale((tr.scaleX || 100) / 100, (tr.scaleY || 100) / 100);
+        targetCtx.translate(-cx, -cy);
+
+        const bb = layer.layout.bbox;
+        targetCtx.strokeStyle = 'rgba(139, 108, 232, 0.85)';
+        targetCtx.lineWidth = 1.4 / state.zoom;
+        targetCtx.setLineDash([4 / state.zoom, 3 / state.zoom]);
+        targetCtx.strokeRect(bb.x, bb.y, bb.w, bb.h);
+        targetCtx.setLineDash([]);
+
+        if (selEnd > selStart) {
+          targetCtx.fillStyle = 'rgba(124, 92, 255, 0.36)';
+          for (const ln of editMap.lines) {
+            let minX = Infinity, maxX = -Infinity;
+            for (let i = 0; i < ln.glyphs.length; i++) {
+              const g = ln.glyphs[i];
+              let isSel = (g.srcIdx >= selStart && g.srcIdx < selEnd);
+              if (!isSel && g.isAutoHyphen && i > 0) {
+                const prevG = ln.glyphs[i - 1];
+                if (prevG.srcIdx >= selStart && prevG.srcIdx + 1 < selEnd) isSel = true;
+              }
+              if (isSel) {
+                if (g.x0 < minX) minX = g.x0;
+                if (g.x1 > maxX) maxX = g.x1;
+              }
+            }
+            if (isFinite(minX) && maxX > minX) {
+              targetCtx.fillRect(minX, ln.topY, maxX - minX, ln.botY - ln.topY);
+            }
+          }
+        } else if (state.caretBlinkOn) {
+          const caret = getCaretVisualPos(editMap, selStart);
+          if (caret) {
+            const cw = Math.max(1.6, 2 / state.zoom);
+            targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+            targetCtx.lineWidth = cw + 1.4 / state.zoom;
+            targetCtx.beginPath();
+            targetCtx.moveTo(caret.x, caret.topY);
+            targetCtx.lineTo(caret.x, caret.botY);
+            targetCtx.stroke();
+
+            targetCtx.strokeStyle = '#7c5cff';
+            targetCtx.lineWidth = cw;
+            targetCtx.beginPath();
+            targetCtx.moveTo(caret.x, caret.topY);
+            targetCtx.lineTo(caret.x, caret.botY);
+            targetCtx.stroke();
+          }
+        }
+        targetCtx.restore();
       }
 
       function drawLayerOnContext(targetCtx, layer) {
@@ -3648,6 +4219,8 @@
               });
             }
             ctx.restore();
+          } else if (state.editingLayerId === layer.id && state.inlineCanvasEdit && layer.visible) {
+            drawCanvasInlineEditOverlay(ctx, layer);
           } else if (isSelected && layer.visible) {
             const b = getLayerVisualBounds(layer);
             const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -3711,6 +4284,11 @@
             if (!edgeSt.left && !edgeSt.right && edgeSt.centerX) {
               ctx.setLineDash([6 / state.zoom, 5 / state.zoom]);
               ctx.beginPath(); ctx.moveTo(state.imgWidth / 2, 0); ctx.lineTo(state.imgWidth / 2, state.imgHeight); ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            if (!edgeSt.top && !edgeSt.bottom && edgeSt.centerY) {
+              ctx.setLineDash([6 / state.zoom, 5 / state.zoom]);
+              ctx.beginPath(); ctx.moveTo(0, state.imgHeight / 2); ctx.lineTo(state.imgWidth, state.imgHeight / 2); ctx.stroke();
               ctx.setLineDash([]);
             }
             const badgeTxt = edgeSt.labels.join(' · ');

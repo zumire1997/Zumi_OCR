@@ -1145,56 +1145,103 @@
 
       let inlineEditingNewPlaceholder = false;
       let inlineEditorOrigText = '';
+      let caretBlinkTimer = null;
+      let lastInlineClickTime = 0;
+      let inlineClickStreak = 0;
+
+      function stopCaretBlink() {
+        if (caretBlinkTimer) { clearInterval(caretBlinkTimer); caretBlinkTimer = null; }
+        state.caretBlinkOn = true;
+      }
+
+      function resetCaretBlink() {
+        stopCaretBlink();
+        state.caretBlinkOn = true;
+        if (state.editingLayerId && state.inlineCanvasEdit) {
+          caretBlinkTimer = setInterval(() => {
+            if (!state.editingLayerId || !state.inlineCanvasEdit) { stopCaretBlink(); return; }
+            state.caretBlinkOn = !state.caretBlinkOn;
+            render();
+          }, 530);
+        }
+      }
+
       function positionInlineEditorOverlay(layer) {
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
         const s = layer.style;
         const isPersp = !!(layer.perspectiveEnabled && layer.quad);
-        const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
-        const b = (!isPersp && layer.layout && layer.layout.bbox)
-          ? { x: layer.layout.bbox.x + ox, y: layer.layout.bbox.y + oy, w: layer.layout.bbox.w, h: layer.layout.bbox.h }
-          : getLayerVisualBounds(layer);
-        const fontPx = Math.max(isPersp ? 13 : 10, (layer.layout ? layer.layout.fontSize : s.fontSize) * state.zoom);
+        const b = getLayerVisualBounds(layer);
         const topLeft = imageToScreen(b.x, b.y);
         const stageW = stage.clientWidth || 800;
         const stageH = stage.clientHeight || 600;
-        const screenW = Math.min(stageW - 24, Math.max(isPersp ? 150 : 64, b.w * state.zoom + (isPersp ? 24 : 8)));
-        const screenH = Math.min(stageH - 24, Math.max(fontPx * 1.5 + 8, b.h * state.zoom + (isPersp ? 16 : 8)));
 
-        const clampedLeft = clamp(Math.round(topLeft.x - (isPersp ? 12 : 4)), 10, Math.max(10, stageW - screenW - 10));
-        const clampedTop = clamp(Math.round(topLeft.y - (isPersp ? 6 : 4)), 10, Math.max(10, stageH - screenH - 10));
-        editor.style.left = clampedLeft + 'px';
-        editor.style.top = clampedTop + 'px';
+        if (!isPersp) {
+          // TRUE CANVAS TEXT EDITING: native textarea stays 100% invisible (zero ghost text, zero HTML reflow!)
+          editor.style.left = clamp(Math.round(topLeft.x), 8, Math.max(8, stageW - 12)) + 'px';
+          editor.style.top = clamp(Math.round(topLeft.y), 8, Math.max(8, stageH - 12)) + 'px';
+          editor.style.width = '2px';
+          editor.style.height = '2px';
+          editor.style.transform = '';
+          editor.style.overflow = 'hidden';
+          editor.style.pointerEvents = 'none';
+          ta.style.opacity = '0';
+          ta.style.pointerEvents = 'none';
+          return;
+        }
+
+        const fontPx = Math.max(13, (layer.layout ? layer.layout.fontSize : s.fontSize) * state.zoom);
+        const screenW = Math.min(stageW - 24, Math.max(150, b.w * state.zoom + 24));
+        const screenH = Math.min(stageH - 24, Math.max(fontPx * 1.75 + 14, b.h * state.zoom + 18));
+        editor.style.left = clamp(Math.round(topLeft.x - 12), 10, Math.max(10, stageW - screenW - 10)) + 'px';
+        editor.style.top = clamp(Math.round(topLeft.y - 6), 10, Math.max(10, stageH - screenH - 10)) + 'px';
         editor.style.width = Math.round(screenW) + 'px';
         editor.style.height = Math.round(screenH) + 'px';
-        const rot = isPersp ? 0 : ((layer.transform && layer.transform.rotation) || 0);
-        editor.style.transform = rot ? `rotate(${rot}deg)` : '';
+        editor.style.transform = '';
+        editor.style.overflow = 'visible';
+        editor.style.pointerEvents = 'auto';
         ta.style.fontSize = fontPx.toFixed(1) + 'px';
+        ta.style.opacity = '1';
+        ta.style.pointerEvents = 'auto';
+      }
+
+      function selectWordAtIndex(str, idx) {
+        const s = str || '';
+        const n = s.length;
+        if (!n) return [0, 0];
+        let pos = clamp(idx, 0, n - 1);
+        const isWord = (c) => /[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ\x27-]/.test(c);
+        if (!isWord(s[pos]) && pos > 0 && isWord(s[pos - 1])) pos--;
+        if (!isWord(s[pos])) return [pos, Math.min(n, pos + 1)];
+        let a = pos, b = pos + 1;
+        while (a > 0 && isWord(s[a - 1])) a--;
+        while (b < n && isWord(s[b])) b++;
+        return [a, b];
       }
 
       function openInlineEditor(layer, opts = {}) {
         state.editingLayerId = layer.id;
         state.textSelection = null;
+        state.draggingInlineSelect = null;
         inlineEditingNewPlaceholder = !!opts.isNewFreeType;
         inlineEditorOrigText = layer.text || '';
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
         const s = layer.style;
         const isPersp = !!(layer.perspectiveEnabled && layer.quad);
-        // Keep exact live canvas render visible while typing so text NEVER jumps or changes line breaks!
+
+        state.inlineCanvasEdit = !isPersp;
         state.inlineLivePreview = !isPersp;
 
+        ta.value = layer.text || '';
         positionInlineEditorOverlay(layer);
 
-        ta.value = layer.text;
-        ta.style.fontFamily = `"${s.fontFamily}", sans-serif`;
-        ta.style.fontWeight = s.bold ? '700' : '400';
-        ta.style.fontStyle = s.italic ? 'italic' : 'normal';
-        ta.style.textTransform = s.uppercase ? 'uppercase' : 'none';
-        ta.style.textAlign = normalizeAlign(s.align);
-        ta.style.lineHeight = String(s.lineHeight || 1.16);
-        const textColor = (s.fx && s.fx.gradEnabled && s.fx.gradColor1) ? s.fx.gradColor1 : (s.color || '#14141d');
-
-        // On 4-point perspective surfaces, give a clean readable contrast backdrop so typing/deleting is 100% visible
         if (isPersp) {
+          ta.style.fontFamily = `"${s.fontFamily}", sans-serif`;
+          ta.style.fontWeight = s.bold ? '700' : '400';
+          ta.style.fontStyle = s.italic ? 'italic' : 'normal';
+          ta.style.textTransform = s.uppercase ? 'uppercase' : 'none';
+          ta.style.textAlign = normalizeAlign(s.align);
+          ta.style.lineHeight = String(s.lineHeight || 1.16);
+          const textColor = (s.fx && s.fx.gradEnabled && s.fx.gradColor1) ? s.fx.gradColor1 : (s.color || '#14141d');
           const rgb = hexToRgbObj(textColor);
           const lum = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
           ta.style.color = textColor;
@@ -1203,24 +1250,28 @@
           ta.style.caretColor = lum > 155 ? '#ffffff' : '#7c5cff';
           ta.style.border = '1.5px solid #8b6ce8';
           ta.style.padding = '5px 7px';
-        } else {
-          ta.style.color = 'transparent';
-          ta.style.textShadow = 'none';
-          ta.style.background = 'transparent';
-          ta.style.caretColor = '#7c5cff';
-          ta.style.border = '1px dashed rgba(139, 108, 232, 0.72)';
-          ta.style.padding = '2px 4px';
         }
 
-        ta.style.opacity = '1';
         editor.style.display = 'block';
+        ta.focus({ preventScroll: true });
+        if (opts.selectAll) {
+          ta.setSelectionRange(0, ta.value.length);
+          state.inlineCaretAnchor = 0;
+        } else if (!isPersp && opts.clickPt) {
+          const caretIdx = hitTestInlineTextCaret(layer, opts.clickPt.x, opts.clickPt.y);
+          ta.setSelectionRange(caretIdx, caretIdx);
+          state.inlineCaretAnchor = caretIdx;
+        } else {
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+          state.inlineCaretAnchor = ta.value.length;
+        }
+        captureInlineTextSelection();
+        resetCaretBlink();
         render();
-        ta.focus();
-        if (opts.selectAll) ta.select();
-        else ta.setSelectionRange(ta.value.length, ta.value.length);
       }
 
       function closeInlineEditor(saveChanges) {
+        stopCaretBlink();
         const editor = $('inlineEditor');
         if (!state.editingLayerId) { editor.style.display = 'none'; inlineEditingNewPlaceholder = false; return; }
         const layer = state.layers.find(l => l.id === state.editingLayerId);
@@ -1230,7 +1281,9 @@
         state.editingLayerId = null;
         state.textSelection = null;
         state.inlineLivePreview = false;
-        $('inlineEditorTextarea').style.opacity = '1';
+        state.inlineCanvasEdit = false;
+        state.draggingInlineSelect = null;
+        state.inlineCaretAnchor = null;
         editor.style.display = 'none';
         if (layer) {
           const newText = $('inlineEditorTextarea').value.trim();
@@ -1264,7 +1317,43 @@
       }
 
       canvas.addEventListener('mousedown', (e) => {
-        if (state.editingLayerId) closeInlineEditor(true);
+        if (state.editingLayerId) {
+          const editLayer = state.layers.find(l => l.id === state.editingLayerId);
+          if (editLayer && state.inlineCanvasEdit && e.button === 0 && !state.spacePressed && !state.panTool && state.activeTool !== 'hand' && state.activeTool !== 'zoom') {
+            const clickPt = screenToImage(e.clientX, e.clientY);
+            if (isPointInsideEditingLayer(editLayer, clickPt.x, clickPt.y)) {
+              e.preventDefault();
+              const ta = $('inlineEditorTextarea');
+              const idx = hitTestInlineTextCaret(editLayer, clickPt.x, clickPt.y);
+              const now = Date.now();
+              if (!e.shiftKey && now - lastInlineClickTime < 360) inlineClickStreak++;
+              else inlineClickStreak = 1;
+              lastInlineClickTime = now;
+
+              if (e.shiftKey) {
+                const anchor = state.inlineCaretAnchor != null ? state.inlineCaretAnchor : (ta.selectionStart || 0);
+                ta.setSelectionRange(Math.min(anchor, idx), Math.max(anchor, idx));
+              } else if (inlineClickStreak >= 3) {
+                ta.setSelectionRange(0, ta.value.length);
+                state.inlineCaretAnchor = 0;
+              } else if (inlineClickStreak === 2) {
+                const [wa, wb] = selectWordAtIndex(ta.value, idx);
+                ta.setSelectionRange(wa, wb);
+                state.inlineCaretAnchor = wa;
+              } else {
+                ta.setSelectionRange(idx, idx);
+                state.inlineCaretAnchor = idx;
+                state.draggingInlineSelect = { layerId: editLayer.id, anchorIdx: idx };
+              }
+              ta.focus({ preventScroll: true });
+              captureInlineTextSelection();
+              resetCaretBlink();
+              render();
+              return;
+            }
+          }
+          closeInlineEditor(true);
+        }
         if ($('fxPopover').classList.contains('open')) { $('fxPopover').classList.remove('open'); syncToolbarUI(); }
 
         if (e.button === 1 || state.spacePressed || (e.button === 0 && (state.panTool || state.activeTool === 'hand'))) {
@@ -1421,30 +1510,43 @@
               }
 
               placements.forEach(pl => {
+                const isNarr = pl.style && pl.style.mode === 'narration';
+                const rawB = pl.geom && pl.geom.rawBounds ? { ...pl.geom.rawBounds } : null;
                 const lyr = createTextLayer({
-                  text: pl.text, mode: 'bubble',
+                  text: pl.text,
+                  mode: isNarr ? 'narration' : 'bubble',
                   seedX: pl.geom.coreCenterX, seedY: pl.geom.coreCenterY,
-                  ocrBox: null, lineIndex: pl.lineIndex, styleOverride: pl.style
+                  ocrBox: isNarr ? rawB : null,
+                  lineIndex: pl.lineIndex, styleOverride: pl.style
                 });
-                lyr.geometry = pl.geom;
-                computeLayerLayout(lyr, false);
+                if (isNarr && rawB) {
+                  lyr.x = rawB.x; lyr.y = rawB.y; lyr.w = rawB.w; lyr.h = rawB.h;
+                  lyr.seedX = rawB.x + rawB.w / 2; lyr.seedY = rawB.y + rawB.h / 2;
+                  computeLayerLayout(lyr, false);
+                } else {
+                  lyr.geometry = pl.geom;
+                  computeLayerLayout(lyr, false);
+                }
               });
               pushHistory(`Multiglobo (${placements.length} lóbulos)`);
               showToast(`Multiglobo: ${placements.length} globos unidos detectados y typeados.`, 'success');
               syncAllUI(); render(); return;
             }
-            // Fallback to single bubble if only 1 lobe detected
+            // Fallback to single bubble/narration if only 1 lobe detected
           }
 
           const activeItem = state.scriptLines[state.activeLineIndex];
           const isLine = activeItem && activeItem.type === 'line';
           const preset = isLine ? resolveStyleForScriptLine(activeItem) : null;
-          const actualMode = state.textMode === 'multibubble' ? 'bubble' : state.textMode;
+          const resolvedSt = resolveStyleWithTopLocks(preset || state.toolStyle);
+          const actualMode = state.textMode === 'multibubble'
+            ? (resolvedSt.mode === 'narration' ? 'narration' : 'bubble')
+            : state.textMode;
           const layer = createTextLayer({
             text: isLine ? activeItem.text : 'Nuevo texto',
             mode: actualMode, seedX: pt.x, seedY: pt.y,
             ocrBox: null, lineIndex: isLine ? state.activeLineIndex : null,
-            styleOverride: resolveStyleWithTopLocks(preset || state.toolStyle)
+            styleOverride: resolvedSt
           });
           advanceToNextDialogueLine();
           pushHistory(actualMode === 'bubble' ? 'Pegar en globo' : 'Pegar flotante');
@@ -1458,6 +1560,18 @@
       window.addEventListener('mousemove', (e) => {
         const pt = screenToImage(e.clientX, e.clientY);
         updateStatusBar(pt);
+        if (state.draggingInlineSelect && state.editingLayerId && state.inlineCanvasEdit) {
+          const editLayer = state.layers.find(l => l.id === state.draggingInlineSelect.layerId);
+          const ta = $('inlineEditorTextarea');
+          if (editLayer && ta) {
+            const curIdx = hitTestInlineTextCaret(editLayer, pt.x, pt.y);
+            const a = state.draggingInlineSelect.anchorIdx;
+            ta.setSelectionRange(Math.min(a, curIdx), Math.max(a, curIdx));
+            captureInlineTextSelection();
+            render();
+          }
+          return;
+        }
         if (state.isPanning && state.dragStart) {
           state.panX = state.dragStart.panX + (e.clientX - state.dragStart.x);
           state.panY = state.dragStart.panY + (e.clientY - state.dragStart.y);
@@ -1467,13 +1581,13 @@
           const r = state.draggingWmResize;
           const dist = Math.max(12, Math.hypot(pt.x - r.cx, pt.y - r.cy));
           const ratio = clamp(dist / r.startDist, 0.2, 4.5);
-          const nextW = clamp(Math.round(r.origW * ratio), 24, state.imgWidth);
-          const nextH = clamp(Math.round(r.origH * ratio), 24, state.imgHeight);
-          r.layer.x = r.origX - (nextW - r.origW) / 2;
-          r.layer.y = r.origY - (nextH - r.origH) / 2;
+          const maxWmDim = Math.max(state.imgWidth * 3, state.imgHeight * 3, 2400);
+          const nextW = clamp(Math.round(r.origW * ratio), 24, maxWmDim);
+          const nextH = clamp(Math.round(r.origH * ratio), 24, maxWmDim);
+          r.layer.x = Math.round(r.origX - (nextW - r.origW) / 2);
+          r.layer.y = Math.round(r.origY - (nextH - r.origH) / 2);
           r.layer.w = nextW; r.layer.h = nextH;
           r.layer.wmScale = Math.round(clamp(r.origScale * ratio, 5, 300));
-          clampAndSnapWatermarkLayer(r.layer, { snap: !e.altKey });
           $('rngSelWmScale').value = clamp(r.layer.wmScale, 10, 200);
           $('lblSelWmScale').textContent = `${r.layer.wmScale}%`;
           syncToolbarUI();
@@ -1552,17 +1666,18 @@
             }
           }
           if (!state.draggingLayer.cloned && Array.isArray(state.draggingLayer.group) && state.draggingLayer.group.length > 1) {
+            let hasWmInGroup = false;
             for (const g of state.draggingLayer.group) {
               g.layer.offsetX = g.origOffX + dx;
               g.layer.offsetY = g.origOffY + dy;
-              if (isWatermarkLayer(g.layer)) clampAndSnapWatermarkLayer(g.layer, { snap: !e.altKey });
+              if (isWatermarkLayer(g.layer)) hasWmInGroup = true;
             }
+            if (hasWmInGroup) syncToolbarUI();
           } else {
             const dl = state.draggingLayer.layer;
             dl.offsetX = state.draggingLayer.origOffX + dx;
             dl.offsetY = state.draggingLayer.origOffY + dy;
             if (isWatermarkLayer(dl)) {
-              clampAndSnapWatermarkLayer(dl, { snap: !e.altKey });
               syncToolbarUI();
             }
           }
@@ -1574,8 +1689,15 @@
           d.w = Math.abs(pt.x - d.startX); d.h = Math.abs(pt.y - d.startY); render();
           return;
         }
-        // Hover cursor feedback over selection handles
+        // Hover cursor feedback over selection handles & active inline text
         if (e.target === canvas && !state.spacePressed && !state.panTool && state.activeTool !== 'zoom') {
+          if (state.editingLayerId && state.inlineCanvasEdit) {
+            const editLayer = state.layers.find(l => l.id === state.editingLayerId);
+            if (editLayer && isPointInsideEditingLayer(editLayer, pt.x, pt.y)) {
+              canvas.style.cursor = 'text';
+              return;
+            }
+          }
           const trHit = hitTestTextResizeHandle(pt.x, pt.y);
           if (trHit) {
             canvas.style.cursor = getResizeCursorForHandle(trHit.handle, (trHit.layer.transform && trHit.layer.transform.rotation) || 0);
@@ -1595,19 +1717,36 @@
       });
 
       window.addEventListener('mouseup', () => {
+        if (state.draggingInlineSelect) {
+          state.draggingInlineSelect = null;
+          const ta = $('inlineEditorTextarea');
+          if (ta && state.editingLayerId) ta.focus({ preventScroll: true });
+          captureInlineTextSelection();
+          resetCaretBlink();
+          render();
+          return;
+        }
         if (state.isPanning) { state.isPanning = false; state.dragStart = null; canvas.style.cursor = state.panTool ? 'grab' : (state.pasteMode ? 'crosshair' : 'default'); return; }
-        if (state.draggingWmResize) { state.draggingWmResize = null; pushHistory('Redimensionar marca'); syncAllUI(); render(); return; }
+        if (state.draggingWmResize) { commitWatermarkPosition(state.draggingWmResize.layer); state.draggingWmResize = null; pushHistory('Redimensionar marca'); syncAllUI(); render(); return; }
         if (state.draggingTextResize) { const moved = state.draggingTextResize.moved; state.draggingTextResize = null; if (moved) pushHistory('Ajustar ancho de texto'); syncAllUI(); render(); return; }
         if (state.draggingQuadCorner) { state.draggingQuadCorner = null; pushHistory('Ajustar perspectiva 4 pts'); syncAllUI(); return; }
         if (state.draggingRotation) { state.draggingRotation = null; pushHistory('Rotar texto'); syncAllUI(); return; }
         if (state.draggingLayer) {
-          const wasCloned = state.draggingLayer.cloned;
-          const wasMoved = state.draggingLayer.moved;
-          const wasWm = isWatermarkLayer(state.draggingLayer.layer);
+          const dragInfo = state.draggingLayer;
+          const wasCloned = dragInfo.cloned;
+          const wasMoved = dragInfo.moved;
+          let wasWm = isWatermarkLayer(dragInfo.layer);
+          if (!wasCloned && Array.isArray(dragInfo.group) && dragInfo.group.length > 1) {
+            for (const g of dragInfo.group) {
+              if (isWatermarkLayer(g.layer)) { commitWatermarkPosition(g.layer); wasWm = true; }
+            }
+          } else if (wasWm) {
+            commitWatermarkPosition(dragInfo.layer);
+          }
           state.draggingLayer = null;
           if (wasCloned) { pushHistory('Duplicar capa (Alt+arrastrar)'); syncAllUI(); render(); }
-          else if (wasMoved) { pushHistory('Mover capa'); if (wasWm) render(); }
-          else if (wasWm) { render(); }
+          else if (wasMoved) { pushHistory('Mover capa'); if (wasWm) { syncToolbarUI(); render(); } }
+          else if (wasWm) { syncToolbarUI(); render(); }
           return;
         }
         if (state.draggingBoxDraft) {
@@ -1646,11 +1785,16 @@
 
       canvas.addEventListener('dblclick', (e) => {
         if (typeof typerConfig !== 'undefined' && !typerConfig.doubleClickEdit) return;
-        const hit = hitTestLayer(...Object.values(screenToImage(e.clientX, e.clientY)));
+        const pt = screenToImage(e.clientX, e.clientY);
+        if (state.editingLayerId && state.inlineCanvasEdit) {
+          const editLayer = state.layers.find(l => l.id === state.editingLayerId);
+          if (editLayer && isPointInsideEditingLayer(editLayer, pt.x, pt.y)) return;
+        }
+        const hit = hitTestLayer(pt.x, pt.y);
         if (hit && !isWatermarkLayer(hit)) {
           state.selectedLayerId = hit.id; syncAllUI(); render();
           if (hit.locked) { showToast('Capa bloqueada: desbloquéala en Capas para editar el texto.', 'info'); return; }
-          openInlineEditor(hit);
+          openInlineEditor(hit, { clickPt: pt });
         }
         else if (hit && isWatermarkLayer(hit)) { setRightTab('studio', true); }
       });
@@ -1752,8 +1896,22 @@
           ts.lastX = t.clientX; ts.lastY = t.clientY;
           ts.moved = false;
 
-          // If editing text inline, tapping canvas commits & closes cleanly without pasting a new bubble
+          // If editing text inline, tap inside moves caret; tap outside commits & closes cleanly
           if (state.editingLayerId) {
+            const editLayer = state.layers.find(l => l.id === state.editingLayerId);
+            const pt = screenToImage(t.clientX, t.clientY);
+            if (editLayer && state.inlineCanvasEdit && isPointInsideEditingLayer(editLayer, pt.x, pt.y)) {
+              const ta = $('inlineEditorTextarea');
+              const idx = hitTestInlineTextCaret(editLayer, pt.x, pt.y);
+              ta.setSelectionRange(idx, idx);
+              state.inlineCaretAnchor = idx;
+              ta.focus({ preventScroll: true });
+              captureInlineTextSelection();
+              resetCaretBlink();
+              render();
+              ts.suppressUntilZero = true;
+              return;
+            }
             closeInlineEditor(true);
             ts.suppressUntilZero = true;
             return;
@@ -1945,7 +2103,7 @@
           }
           applyRichSpanProp(sel, state.textSelection.start, state.textSelection.end, prop, cleanVal);
           state.inlineLivePreview = true;
-          if (ta) ta.style.opacity = '0.18';
+          if (ta && !state.inlineCanvasEdit) ta.style.opacity = '0.18';
           computeLayerLayout(sel, false);
           if (historyLabel) pushHistory(historyLabel + ' (selección)');
           else scheduleSessionAutoSave(1200);
@@ -2521,8 +2679,22 @@
 
       // Typography
       $('selFontFamily').addEventListener('change', (e) => updateStyleProp('fontFamily', e.target.value, false, 'Fuente'));
-      $('btnBold').addEventListener('click', () => updateStyleProp('bold', !getEditableStyleTarget().bold, false, 'Negrita'));
-      $('btnItalic').addEventListener('click', () => updateStyleProp('italic', !getEditableStyleTarget().italic, false, 'Cursiva'));
+      $('btnBold').addEventListener('click', () => {
+        const sel = getSelectedTextLayer();
+        const curBold = (sel && hasActivePartialTextSelection(sel))
+          ? getRichStyleAtChar(sel, state.textSelection.start, sel.layout ? sel.layout.fontSize : sel.style.fontSize).bold
+          : getEditableStyleTarget().bold;
+        updateStyleProp('bold', !curBold, false, 'Negrita');
+        if (state.editingLayerId && state.inlineCanvasEdit) $('inlineEditorTextarea').focus({ preventScroll: true });
+      });
+      $('btnItalic').addEventListener('click', () => {
+        const sel = getSelectedTextLayer();
+        const curItalic = (sel && hasActivePartialTextSelection(sel))
+          ? getRichStyleAtChar(sel, state.textSelection.start, sel.layout ? sel.layout.fontSize : sel.style.fontSize).italic
+          : getEditableStyleTarget().italic;
+        updateStyleProp('italic', !curItalic, false, 'Cursiva');
+        if (state.editingLayerId && state.inlineCanvasEdit) $('inlineEditorTextarea').focus({ preventScroll: true });
+      });
       $('btnUpper').addEventListener('click', () => updateStyleProp('uppercase', !getEditableStyleTarget().uppercase, false, 'Mayúsculas'));
       $('inpFontSize').addEventListener('input', (e) => {
         if (e.target.value === '') return;
@@ -4076,11 +4248,13 @@
         const asset = getWmAssetById(sel.assetId, sel.wmKind);
         const sc = clamp(Number(e.target.value) || 45, 5, 300);
         const natW = (asset && asset.naturalW) || sel.w, natH = (asset && asset.naturalH) || sel.h;
-        const nextW = clamp(Math.round(natW * sc / 100), 24, state.imgWidth);
-        const nextH = clamp(Math.round(natH * sc / 100), 24, state.imgHeight);
-        sel.x -= (nextW - sel.w) / 2; sel.y -= (nextH - sel.h) / 2;
+        const maxWmDim = Math.max(state.imgWidth * 3, state.imgHeight * 3, 2400);
+        const nextW = clamp(Math.round(natW * sc / 100), 24, maxWmDim);
+        const nextH = clamp(Math.round(natH * sc / 100), 24, maxWmDim);
+        sel.x = Math.round(sel.x - (nextW - sel.w) / 2);
+        sel.y = Math.round(sel.y - (nextH - sel.h) / 2);
         sel.w = nextW; sel.h = nextH; sel.wmScale = sc;
-        clampAndSnapWatermarkLayer(sel, { snap: false });
+        commitWatermarkPosition(sel);
         $('lblSelWmScale').textContent = `${sc}%`;
         syncToolbarUI();
         render();
@@ -4112,20 +4286,19 @@
         } else if (dir === 'center') {
           cx = state.imgWidth / 2;
         } else if (dir === 'right') {
-          cx = Math.max(bw / 2, state.imgWidth - bw / 2);
+          cx = state.imgWidth - bw / 2;
           if (target.wmKind === 'banner') { state.wmLibrary.bannerSide = 'right'; saveWatermarkLibraryToStorage(); }
         } else if (dir === 'top') {
           cy = bh / 2;
         } else if (dir === 'middle') {
           cy = state.imgHeight / 2;
         } else if (dir === 'bottom') {
-          cy = Math.max(bh / 2, state.imgHeight - bh / 2);
+          cy = state.imgHeight - bh / 2;
         }
         target.x = Math.round(cx - target.w / 2);
         target.y = Math.round(cy - target.h / 2);
         target.offsetX = 0;
         target.offsetY = 0;
-        clampAndSnapWatermarkLayer(target, { snap: false });
         pushHistory(`Alinear marca (${labels[dir] || dir})`);
         syncAllUI();
         render();
@@ -4158,19 +4331,47 @@
           const dstW = pg.imgWidth || srcW, dstH = pg.imgHeight || srcH;
           const nonWm = (pg.layers || []).filter(l => !isWatermarkLayer(l));
           const clonedWms = srcWms.map(sw => {
-            const relX = (sw.x + (sw.offsetX || 0)) / Math.max(1, srcW - sw.w);
-            const relY = (sw.y + (sw.offsetY || 0)) / Math.max(1, srcH - sw.h);
-            const nx = sw.x <= 1 ? 0 : (sw.x + sw.w >= srcW - 1 ? Math.max(0, dstW - sw.w) : Math.round(relX * Math.max(0, dstW - sw.w)));
-            const ny = sw.y <= 1 ? 0 : (sw.y + sw.h >= srcH - 1 ? Math.max(0, dstH - sw.h) : Math.round(relY * Math.max(0, dstH - sw.h)));
+            const effX = sw.x + (sw.offsetX || 0);
+            const effY = sw.y + (sw.offsetY || 0);
+            const rot = (sw.transform && sw.transform.rotation) || 0;
+            const { bw, bh } = getRotatedBoxSize(sw.w, sw.h, rot);
+            const cx = effX + sw.w / 2;
+            const cy = effY + sw.h / 2;
+            const bLeft = cx - bw / 2, bRight = cx + bw / 2;
+            const bTop = cy - bh / 2, bBottom = cy + bh / 2;
+            let dstCx, dstCy;
+            if (dstW === srcW) {
+              dstCx = cx;
+            } else if (Math.abs(bLeft) <= 1.5) {
+              dstCx = bw / 2;
+            } else if (Math.abs(bRight - srcW) <= 1.5) {
+              dstCx = dstW - bw / 2;
+            } else if (Math.abs(cx - srcW / 2) <= 1.5) {
+              dstCx = dstW / 2;
+            } else {
+              dstCx = (cx / srcW) * dstW;
+            }
+            if (dstH === srcH) {
+              dstCy = cy;
+            } else if (Math.abs(bTop) <= 1.5) {
+              dstCy = bh / 2;
+            } else if (Math.abs(bBottom - srcH) <= 1.5) {
+              dstCy = dstH - bh / 2;
+            } else if (Math.abs(cy - srcH / 2) <= 1.5) {
+              dstCy = dstH / 2;
+            } else {
+              dstCy = (cy / srcH) * dstH;
+            }
             const copy = {
               ...sw,
               id: uid('wmLayer'),
-              x: nx, y: ny, offsetX: 0, offsetY: 0,
+              x: Math.round(dstCx - sw.w / 2),
+              y: Math.round(dstCy - sw.h / 2),
+              offsetX: 0, offsetY: 0,
               transform: makeDefaultTransform(sw.transform || {}),
               style: cloneStyle(sw.style),
               geometry: null, layout: null, renderCache: null
             };
-            clampAndSnapWatermarkLayer(copy, { snap: false, imgW: dstW, imgH: dstH });
             return copy;
           });
           pg.layers = [...nonWm, ...clonedWms];
@@ -5109,17 +5310,21 @@
       }
 
       $('inlineEditorTextarea').addEventListener('focus', () => {
-        const layer = state.layers.find(l => l.id === state.editingLayerId);
-        if (layer && !(layer.perspectiveEnabled && layer.quad)) {
-          state.inlineLivePreview = true;
-          $('inlineEditorTextarea').style.opacity = '1';
+        if (state.editingLayerId && state.inlineCanvasEdit) {
+          resetCaretBlink();
           render();
         }
       });
-      $('inlineEditorTextarea').addEventListener('select', captureInlineTextSelection);
-      $('inlineEditorTextarea').addEventListener('keyup', captureInlineTextSelection);
-      $('inlineEditorTextarea').addEventListener('mouseup', captureInlineTextSelection);
-      $('inlineEditorTextarea').addEventListener('pointerup', captureInlineTextSelection);
+      $('inlineEditorTextarea').addEventListener('select', () => { captureInlineTextSelection(); if (state.inlineCanvasEdit) render(); });
+      $('inlineEditorTextarea').addEventListener('keyup', () => { captureInlineTextSelection(); if (state.inlineCanvasEdit) { resetCaretBlink(); render(); } });
+      $('inlineEditorTextarea').addEventListener('mouseup', () => { captureInlineTextSelection(); if (state.inlineCanvasEdit) render(); });
+      $('inlineEditorTextarea').addEventListener('pointerup', () => { captureInlineTextSelection(); if (state.inlineCanvasEdit) render(); });
+      document.addEventListener('selectionchange', () => {
+        if (state.editingLayerId && state.inlineCanvasEdit && document.activeElement === $('inlineEditorTextarea')) {
+          captureInlineTextSelection();
+          render();
+        }
+      });
       $('inlineEditorTextarea').addEventListener('blur', (e) => {
         if (keepInlineEditorOnBlur) { keepInlineEditorOnBlur = false; return; }
         const rel = e.relatedTarget;
@@ -5129,19 +5334,69 @@
       $('inlineEditorTextarea').addEventListener('input', () => {
         const editor = $('inlineEditor'), ta = $('inlineEditorTextarea');
         const layer = state.layers.find(l => l.id === state.editingLayerId);
-        if (layer && !(layer.perspectiveEnabled && layer.quad)) {
-          layer.text = ta.value || ' ';
+        if (layer && state.inlineCanvasEdit) {
+          layer.text = ta.value;
           computeLayerLayout(layer, false);
           positionInlineEditorOverlay(layer);
+          captureInlineTextSelection();
+          resetCaretBlink();
           render();
         } else {
           editor.style.height = Math.max(editor.offsetHeight, ta.scrollHeight + 4) + 'px';
+          captureInlineTextSelection();
         }
-        captureInlineTextSelection();
       });
       $('inlineEditorTextarea').addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { e.preventDefault(); closeInlineEditor(false); }
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); closeInlineEditor(true); }
+        if (e.key === 'Escape') { e.preventDefault(); closeInlineEditor(false); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); closeInlineEditor(true); return; }
+
+        if (state.editingLayerId && state.inlineCanvasEdit) {
+          const ta = $('inlineEditorTextarea');
+          const layer = state.layers.find(l => l.id === state.editingLayerId);
+          if (layer && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            const editMap = buildLayoutEditMap(layer);
+            if (editMap && editMap.lines.length > 1) {
+              e.preventDefault();
+              const activePos = (ta.selectionDirection === 'backward') ? ta.selectionStart : ta.selectionEnd;
+              const curCaret = getCaretVisualPos(editMap, activePos);
+              if (curCaret) {
+                const nextLi = clamp(curCaret.lineIdx + (e.key === 'ArrowDown' ? 1 : -1), 0, editMap.lines.length - 1);
+                const targetLine = editMap.lines[nextLi];
+                const real = targetLine.glyphs.filter(g => g.srcIdx >= 0);
+                let nextIdx;
+                if (!real.length) {
+                  nextIdx = targetLine.emptySrcIdx >= 0 ? targetLine.emptySrcIdx : editMap.rawText.length;
+                } else if (curCaret.x <= real[0].x0) {
+                  nextIdx = real[0].srcIdx;
+                } else {
+                  nextIdx = Math.min(editMap.rawText.length, real[real.length - 1].srcIdx + 1);
+                  for (const g of real) {
+                    if (curCaret.x <= (g.x0 + g.x1) / 2) { nextIdx = g.srcIdx; break; }
+                  }
+                }
+                if (e.shiftKey) {
+                  const anchor = state.inlineCaretAnchor != null ? state.inlineCaretAnchor : ta.selectionStart;
+                  ta.setSelectionRange(Math.min(anchor, nextIdx), Math.max(anchor, nextIdx), nextIdx < anchor ? 'backward' : 'forward');
+                } else {
+                  ta.setSelectionRange(nextIdx, nextIdx);
+                  state.inlineCaretAnchor = nextIdx;
+                }
+                captureInlineTextSelection();
+                resetCaretBlink();
+                render();
+                return;
+              }
+            }
+          }
+          requestAnimationFrame(() => {
+            if (state.editingLayerId && state.inlineCanvasEdit) {
+              if (!e.shiftKey) state.inlineCaretAnchor = ta.selectionStart;
+              captureInlineTextSelection();
+              resetCaretBlink();
+              render();
+            }
+          });
+        }
       });
 
       $('btnExportPsd').addEventListener('click', () => { closeAllMenus(); openExportModal('single', 'psd', 'application/x-photoshop'); });
@@ -5718,7 +5973,7 @@
         const sel = getSelectedLayer();
         if (sel && selTargets.length) {
           const step = e.shiftKey ? 10 : 1;
-          const clampAnyWm = () => selTargets.forEach(l => { if (isWatermarkLayer(l)) clampAndSnapWatermarkLayer(l, { snap: false }); });
+          const clampAnyWm = () => selTargets.forEach(l => { if (isWatermarkLayer(l)) commitWatermarkPosition(l); });
           if (e.key === 'ArrowLeft') { e.preventDefault(); selTargets.forEach(l => l.offsetX -= step); clampAnyWm(); syncToolbarUI(); render(); }
           else if (e.key === 'ArrowRight') { e.preventDefault(); selTargets.forEach(l => l.offsetX += step); clampAnyWm(); syncToolbarUI(); render(); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); selTargets.forEach(l => l.offsetY -= step); clampAnyWm(); syncToolbarUI(); render(); }
