@@ -1144,6 +1144,7 @@
             activePageIndex: clamp(state.activePageIndex, 0, Math.max(0, serializedPages.length - 1)),
             activeLineIndex: state.activeLineIndex,
             scriptLines: state.scriptLines,
+            ocrPageManualMap: state.ocrPageManualMap || {},
             tolerance: state.tolerance,
             textMode: state.textMode,
             pasteMode: state.pasteMode,
@@ -1227,7 +1228,7 @@
               _sourceBgBlob: sp.bgBlob,
               _sourceRawBlob: sp.rawBlob || null,
               layers,
-              history: [{ label: 'Sesión reanudada', layers: cloneLayersSnapshotFrom(layers), selectedLayerId: layers[0]?.id || null }],
+              history: [{ label: 'Sesión reanudada', layers: cloneLayersSnapshotFrom(layers), selectedLayerId: null }],
               historyIndex: 0
             });
           }
@@ -1238,6 +1239,7 @@
           state.pages = restoredPages;
           state.chapterName = saved.chapterName || '';
           state.scriptLines = Array.isArray(saved.scriptLines) ? saved.scriptLines : [];
+          state.ocrPageManualMap = (saved.ocrPageManualMap && typeof saved.ocrPageManualMap === 'object') ? { ...saved.ocrPageManualMap } : {};
           state.activeLineIndex = clamp(saved.activeLineIndex || 0, 0, Math.max(0, state.scriptLines.length - 1));
           if (typeof saved.tolerance === 'number') state.tolerance = saved.tolerance;
           if (saved.textMode) state.textMode = saved.textMode;

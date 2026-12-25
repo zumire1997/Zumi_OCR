@@ -51,6 +51,10 @@
               <span class="menu-action-left"><i data-lucide="braces" width="13" height="13"></i> Importar JSON Zumi OCR…</span>
               <span class="menu-shortcut"></span>
             </button>
+            <button class="menu-action" id="btnOpenOcrMatchModal" type="button">
+              <span class="menu-action-left"><i data-lucide="link-2" width="13" height="13"></i> Emparejar páginas OCR…</span>
+              <span class="menu-shortcut"></span>
+            </button>
             <button class="menu-action" id="btnMenuAutoPlace" type="button">
               <span class="menu-action-left"><i data-lucide="sparkles" width="13" height="13"></i> Auto-colocar OCR en página</span>
               <span class="menu-shortcut"></span>
@@ -256,6 +260,9 @@
       </div>
 
       <div class="menubar-right">
+        <button class="top-mini-btn" id="btnTopOcrMatch" title="Emparejar coordenadas OCR con imágenes limpias">
+          <i data-lucide="link-2" width="12" height="12"></i> Emparejar
+        </button>
         <button class="top-mini-btn subtle-accent" id="btnAutoPlaceAll" title="Colocar automáticamente todos los textos OCR en la página actual">
           <i data-lucide="sparkles" width="12" height="12"></i> Auto-OCR
         </button>
@@ -1267,6 +1274,30 @@
       <div class="modal-footer">
         <button class="btn" id="btnCancelJsonModal">Cancelar</button>
         <button class="btn btn-primary" id="btnConfirmJsonImport">Importar JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAIR OCR PAGES TO CLEAN IMAGES -->
+  <div class="modal-backdrop" id="ocrMatchModal">
+    <div class="modal-card" style="max-width:620px;">
+      <div class="modal-header">
+        <span>Emparejar coordenadas OCR con imágenes limpias</span>
+        <button class="btn btn-ghost btn-icon" id="btnCloseOcrMatchModal"><i data-lucide="x" width="16" height="16"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.45;margin:0 0 8px;">
+          Elige qué imagen limpia corresponde a cada página detectada en <strong>Zumi OCR</strong>. Útil si renombraste archivos (ej. de <code>1 - hash...jpg</code> a <code>1.jpg</code>) o cargaste imágenes con nombres distintos.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn" id="btnOcrAutoMatchNum" type="button"><i data-lucide="hash" width="13" height="13"></i> Auto por número</button>
+          <button class="btn" id="btnOcrAutoMatchOrder" type="button"><i data-lucide="list-ordered" width="13" height="13"></i> Auto por orden (1→1)</button>
+        </div>
+        <div id="ocrMatchList" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelOcrMatchModal" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnApplyOcrMatch" type="button">Aplicar emparejamiento</button>
       </div>
     </div>
   </div>

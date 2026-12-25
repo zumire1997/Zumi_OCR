@@ -985,6 +985,7 @@
         state.history = [];
         state.historyIndex = -1;
         state.selectedLayerId = null;
+        state.selectedLayerIds = [];
         if ($('emptyCanvasOverlay')) $('emptyCanvasOverlay').classList.add('visible');
         syncAllUI();
         render();
@@ -1001,6 +1002,7 @@
           showToast(`Imagen «${removed.name}» eliminada.`, 'info');
           return;
         }
+        if (typeof relinkScriptLinesToLoadedPages === 'function') relinkScriptLinesToLoadedPages();
         const nextIdx = clamp(index >= state.pages.length ? state.pages.length - 1 : index, 0, state.pages.length - 1);
         state.activePageIndex = -1; // avoid overwriting spliced page inside switchToPage
         switchToPage(nextIdx);
@@ -1031,8 +1033,8 @@
         state.layers = pg.layers || [];
         state.history = pg.history || [];
         state.historyIndex = pg.historyIndex ?? -1;
-        state.selectedLayerId = state.layers[0] ? state.layers[0].id : null;
-        state.selectedLayerIds = state.selectedLayerId ? [state.selectedLayerId] : [];
+        state.selectedLayerId = null;
+        state.selectedLayerIds = [];
         for (const l of state.layers) {
           if (!isWatermarkLayer(l) && (!l.layout || !l.renderCache)) computeLayerLayout(l, false);
         }
@@ -3536,7 +3538,7 @@
         let last = null;
         if (banner) last = createOrUpdateWatermarkLayerOnList(arr, W, H, banner, { replaceSameKind: true });
         if (logo) last = createOrUpdateWatermarkLayerOnList(arr, W, H, logo, { replaceSameKind: true });
-        if (!pageObj && selectLast && last) state.selectedLayerId = last.id;
+        if (!pageObj && selectLast && last) { state.selectedLayerId = last.id; state.selectedLayerIds = [last.id]; }
         return (banner ? 1 : 0) + (logo ? 1 : 0);
       }
 
@@ -4344,6 +4346,7 @@
         computeLayerLayout(layer, true);
         state.layers.push(layer);
         state.selectedLayerId = layer.id;
+        state.selectedLayerIds = [layer.id];
         return layer;
       }
 
@@ -4378,6 +4381,7 @@
         if (state.layers.length > 0) {
           const firstTxt = state.layers.find(l => !isWatermarkLayer(l)) || state.layers[0];
           state.selectedLayerId = firstTxt.id;
+          state.selectedLayerIds = [firstTxt.id];
           state.activeLineIndex = firstTxt.lineIndex ?? state.activeLineIndex;
         }
         pushHistory(`Auto-colocar OCR (${placedCount})`);

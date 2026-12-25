@@ -470,7 +470,7 @@
           }
           const linked = state.layers.find(l => l.lineIndex === idx);
           if (linked) {
-            state.selectedLayerId = linked.id;
+            setSingleSelectedLayer(linked.id);
           } else if (item.styleId) {
             const st = state.styles.find(x => x.id === item.styleId);
             if (st) {
@@ -843,14 +843,14 @@
               else state.wmLibrary.activeLogoId = asset.id;
               saveWatermarkLibraryToStorage();
               const placed = createOrUpdateWatermarkLayerOnList(state.layers, state.imgWidth, state.imgHeight, asset, { replaceSameKind: true });
-              if (placed) state.selectedLayerId = placed.id;
+              if (placed) setSingleSelectedLayer(placed.id);
               pushHistory(`Colocar ${kind === 'banner' ? 'Banner' : 'Logo'}`);
               syncAllUI(); render();
               showToast(`${kind === 'banner' ? 'Banner' : 'Logo'} «${asset.name}» activado.`, 'success');
             });
             row.querySelector('[data-wact="add"]').addEventListener('click', () => {
               const placed = createOrUpdateWatermarkLayerOnList(state.layers, state.imgWidth, state.imgHeight, asset, { replaceSameKind: false });
-              if (placed) state.selectedLayerId = placed.id;
+              if (placed) setSingleSelectedLayer(placed.id);
               pushHistory(`Añadir copia ${kind === 'banner' ? 'Banner' : 'Logo'}`);
               syncAllUI(); render();
               showToast(`Copia adicional de «${asset.name}» añadida. Arrástrala donde necesites.`, 'success');
@@ -1289,7 +1289,7 @@
           const newText = $('inlineEditorTextarea').value.trim();
           if ((!saveChanges && wasNew) || (wasNew && !newText)) {
             state.layers = state.layers.filter(l => l.id !== layer.id);
-            if (state.selectedLayerId === layer.id) state.selectedLayerId = null;
+            if (isLayerSelected(layer.id)) { state.selectedLayerIds = (state.selectedLayerIds || []).filter(id => id !== layer.id); state.selectedLayerId = state.selectedLayerIds[state.selectedLayerIds.length - 1] || null; }
             syncAllUI();
           } else if (!saveChanges) {
             if (layer.text !== origText) {
@@ -1425,7 +1425,7 @@
           syncAllUI(); render(); return;
         }
 
-        if (pt.x < 0 || pt.y < 0 || pt.x > state.imgWidth || pt.y > state.imgHeight) { state.selectedLayerId = null; syncAllUI(); render(); return; }
+        if (pt.x < 0 || pt.y < 0 || pt.x > state.imgWidth || pt.y > state.imgHeight) { setSingleSelectedLayer(null); syncAllUI(); render(); return; }
 
         if (state.activeTool === 'perspective') {
           const activeItem = state.scriptLines[state.activeLineIndex];
@@ -1553,7 +1553,7 @@
           if (layer.mode === 'bubble' && layer.geometry && layer.geometry.isFallback) showToast('Globo abierto: contorno elíptico aplicado.', 'warn');
           syncAllUI(); render();
         } else {
-          state.selectedLayerId = null; syncAllUI(); render();
+          setSingleSelectedLayer(null); syncAllUI(); render();
         }
       });
 
@@ -1792,7 +1792,7 @@
         }
         const hit = hitTestLayer(pt.x, pt.y);
         if (hit && !isWatermarkLayer(hit)) {
-          state.selectedLayerId = hit.id; syncAllUI(); render();
+          setSingleSelectedLayer(hit.id); syncAllUI(); render();
           if (hit.locked) { showToast('Capa bloqueada: desbloquéala en Capas para editar el texto.', 'info'); return; }
           openInlineEditor(hit, { clickPt: pt });
         }
@@ -1927,12 +1927,12 @@
               ts.suppressUntilZero = true;
               if (!isWatermarkLayer(hit)) {
                 if (typeof typerConfig === 'undefined' || typerConfig.doubleClickEdit) {
-                  state.selectedLayerId = hit.id;
+                  setSingleSelectedLayer(hit.id);
                   syncAllUI(); render();
                   openInlineEditor(hit);
                 }
               } else {
-                state.selectedLayerId = hit.id;
+                setSingleSelectedLayer(hit.id);
                 syncAllUI(); render();
                 setRightTab('studio', true);
               }
@@ -3023,7 +3023,7 @@
         if (!isWatermarkLayer(dup)) computeLayerLayout(dup, false);
         const insertAt = srcIdx >= 0 ? srcIdx + 1 : state.layers.length;
         state.layers.splice(insertAt, 0, dup);
-        state.selectedLayerId = dup.id;
+        setSingleSelectedLayer(dup.id);
         return dup;
       }
 
@@ -3541,7 +3541,7 @@
             suppressNextLayerClick = true;
             setTimeout(() => { suppressNextLayerClick = false; }, 60);
             if (ds.dropTargetId && reorderLayersByVisualDrop(ds.layerId, ds.dropTargetId, ds.dropAbove)) {
-              state.selectedLayerId = ds.layerId;
+              setSingleSelectedLayer(ds.layerId);
               pushHistory('Reordenar capa');
               syncAllUI(); render();
             }
@@ -4105,7 +4105,7 @@
             showToast(`RAW "${files[0].name}" enlazado a la página actual (pulsa R para alternar).`, 'success');
           } else {
             const stemOf = (n) => String(n || '').replace(/\.[^.]+$/, '').toLowerCase().trim();
-            const numOf = (n) => { const m = stemOf(n).match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : null; };
+            const numOf = (n) => extractPageNumberFromFilename(n);
             let matched = 0;
             for (let pi = 0; pi < state.pages.length; pi++) {
               const pName = state.pages[pi].name;
@@ -4225,7 +4225,7 @@
         if (added && lastAsset) {
           saveWatermarkLibraryToStorage();
           const placed = createOrUpdateWatermarkLayerOnList(state.layers, state.imgWidth, state.imgHeight, lastAsset, { replaceSameKind: true });
-          if (placed) state.selectedLayerId = placed.id;
+          if (placed) setSingleSelectedLayer(placed.id);
           pushHistory(`Subir ${kind === 'banner' ? 'Banner' : 'Logo'}`);
           syncAllUI(); render();
           showToast(`${added} PNG ${kind === 'banner' ? 'de Banner' : 'de Logo'} listo y colocado en el lienzo.`, 'success');
@@ -4958,7 +4958,7 @@
           danger: true
         });
         if (!ok) return;
-        state.layers = []; state.selectedLayerId = null; pushHistory('Limpiar capas'); syncAllUI(); render();
+        state.layers = []; setSingleSelectedLayer(null); pushHistory('Limpiar capas'); syncAllUI(); render();
       });
       // Demo pages removed by user preference — starts clean.
 
@@ -5119,7 +5119,7 @@
           state.layers = curPg.layers || [];
           state.history = curPg.history || [];
           state.historyIndex = curPg.historyIndex ?? 0;
-          state.selectedLayerId = state.layers[0] ? state.layers[0].id : null;
+          setSingleSelectedLayer(null);
           state.selectedLayerIds = state.selectedLayerId ? [state.selectedLayerId] : [];
         }
         syncAllUI();
@@ -5176,39 +5176,250 @@
           { x: 580, y: 960, w: 220, h: 280, text: 'TEL: MENSAJE NUEVO\n¿Nos vemos hoy a las 8?' }
         ], null, 2);
       });
-      function matchLoadedPageIndexForFilename(filename, fallbackIdx) {
+      function extractPageNumberFromFilename(filename) {
+        const stem = String(filename || '').replace(/\.[^.]+$/, '').toLowerCase().trim();
+        if (!stem) return null;
+        // 1) Pure numeric stem: "1", "01", "002"
+        const pure = stem.match(/^(\d+)$/);
+        if (pure) return Number(pure[1]);
+        // 2) Leading page number before separator (Image Picka "1 - hash...", "01_clean", "2. limpio")
+        const lead = stem.match(/^(\d+)(?:\s*[-_.\s()\[\]]|$)/);
+        if (lead) return Number(lead[1]);
+        // 3) Explicit page token anywhere: "page 2", "pag_03", "p04", "pág 5"
+        const explicit = stem.match(/(?:^|[\s._-])(?:page|página|pagina|pág|pag|p)[\s._#-]*(\d+)/i);
+        if (explicit) return Number(explicit[1]);
+        // 4) Fallback: last numeric group (e.g. "cap12_03", "IMG_0014")
+        const tail = stem.match(/(\d+)(?!.*\d)/);
+        return tail ? Number(tail[1]) : null;
+      }
+
+      function getOcrPageKey(pageFilename, originalPageIndex) {
+        return pageFilename ? String(pageFilename) : `orig_${originalPageIndex ?? 0}`;
+      }
+
+      function matchLoadedPageIndexStrict(filename, ocrKey = null) {
+        if (ocrKey && state.ocrPageManualMap && Object.prototype.hasOwnProperty.call(state.ocrPageManualMap, ocrKey)) {
+          const manualVal = state.ocrPageManualMap[ocrKey];
+          if (manualVal === '__UNASSIGNED__') return { idx: -1, definite: true };
+          const byId = state.pages.findIndex(p => p.id === manualVal);
+          if (byId >= 0) return { idx: byId, definite: true };
+        }
         const stemOf = (n) => String(n || '').replace(/\.[^.]+$/, '').toLowerCase().trim();
-        const numOf = (n) => { const m = stemOf(n).match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : null; };
         const targetLow = String(filename || '').toLowerCase().trim();
         const targetStem = stemOf(filename);
-        const targetNum = numOf(filename);
+        const targetNum = extractPageNumberFromFilename(filename);
 
         let hit = state.pages.findIndex(p => String(p.name || '').toLowerCase().trim() === targetLow);
-        if (hit >= 0) return hit;
+        if (hit >= 0) return { idx: hit, definite: true };
         if (targetStem) {
           hit = state.pages.findIndex(p => stemOf(p.name) === targetStem);
-          if (hit >= 0) return hit;
+          if (hit >= 0) return { idx: hit, definite: true };
         }
         if (targetNum !== null) {
-          hit = state.pages.findIndex(p => numOf(p.name) === targetNum);
-          if (hit >= 0) return hit;
+          hit = state.pages.findIndex(p => extractPageNumberFromFilename(p.name) === targetNum);
+          if (hit >= 0) return { idx: hit, definite: true };
         }
+        return { idx: -1, definite: false };
+      }
+
+      function matchLoadedPageIndexForFilename(filename, fallbackIdx, ocrKey = null, claimedSet = null) {
+        const strict = matchLoadedPageIndexStrict(filename, ocrKey);
+        if (strict.definite) return strict.idx;
+        if (claimedSet && claimedSet.has(fallbackIdx)) return -1;
         return fallbackIdx;
       }
 
       function relinkScriptLinesToLoadedPages() {
+        // First pass: collect all loaded page indices claimed by manual/name/number matches
+        const claimed = new Set();
+        const resolvedByKey = new Map();
+        for (const item of state.scriptLines) {
+          if (item.pageFilename || item.originalPageIndex !== undefined) {
+            const key = getOcrPageKey(item.pageFilename, item.originalPageIndex);
+            if (!resolvedByKey.has(key)) {
+              const res = matchLoadedPageIndexStrict(item.pageFilename, key);
+              resolvedByKey.set(key, res);
+              if (res.definite && res.idx >= 0) claimed.add(res.idx);
+            }
+          }
+        }
+        // Second pass: apply matches, avoiding fallback collisions on already-claimed pages
         let currentMappedIdx = 0;
         for (const item of state.scriptLines) {
-          if (item.type === 'page' && item.pageFilename) {
-            currentMappedIdx = matchLoadedPageIndexForFilename(item.pageFilename, item.originalPageIndex ?? currentMappedIdx);
+          if (item.type === 'page' && (item.pageFilename || item.originalPageIndex !== undefined)) {
+            const key = getOcrPageKey(item.pageFilename, item.originalPageIndex);
+            const fallback = item.originalPageIndex ?? currentMappedIdx;
+            currentMappedIdx = matchLoadedPageIndexForFilename(item.pageFilename, fallback, key, claimed);
             item.pageIndex = currentMappedIdx;
-          } else if (item.type === 'line' && item.pageFilename) {
-            item.pageIndex = matchLoadedPageIndexForFilename(item.pageFilename, item.originalPageIndex ?? item.pageIndex ?? 0);
+          } else if (item.type === 'line' && (item.pageFilename || item.originalPageIndex !== undefined)) {
+            const key = getOcrPageKey(item.pageFilename, item.originalPageIndex);
+            const fallback = item.originalPageIndex ?? item.pageIndex ?? 0;
+            item.pageIndex = matchLoadedPageIndexForFilename(item.pageFilename, fallback, key, claimed);
           }
+        }
+        const curLine = state.scriptLines[state.activeLineIndex];
+        if (!curLine || curLine.type !== 'line' || curLine.pageIndex !== state.activePageIndex) {
+          const firstOnActive = state.scriptLines.findIndex(l => l.type === 'line' && l.pageIndex === state.activePageIndex);
+          if (firstOnActive >= 0) state.activeLineIndex = firstOnActive;
         }
       }
 
+      function collectOcrPageGroups() {
+        const groups = [];
+        const byKey = new Map();
+        for (const item of state.scriptLines) {
+          if (item.type === 'page') {
+            const key = getOcrPageKey(item.pageFilename, item.originalPageIndex ?? ((item.pageNumber || 1) - 1));
+            if (!byKey.has(key)) {
+              const g = {
+                key,
+                filename: item.pageFilename || item.rawText || `Página ${item.pageNumber || groups.length + 1}`,
+                originalPageIndex: item.originalPageIndex ?? ((item.pageNumber || 1) - 1),
+                pageNumber: item.pageNumber || (groups.length + 1),
+                currentPageIndex: item.pageIndex,
+                lineCount: 0
+              };
+              byKey.set(key, g);
+              groups.push(g);
+            }
+          } else if (item.type === 'line' && item.ocrBox) {
+            const origIdx = item.originalPageIndex ?? item.pageIndex ?? 0;
+            const key = getOcrPageKey(item.pageFilename, origIdx);
+            if (!byKey.has(key)) {
+              const g = {
+                key,
+                filename: item.pageFilename || `Página ${origIdx + 1}`,
+                originalPageIndex: origIdx,
+                pageNumber: origIdx + 1,
+                currentPageIndex: item.pageIndex,
+                lineCount: 0
+              };
+              byKey.set(key, g);
+              groups.push(g);
+            }
+            byKey.get(key).lineCount++;
+          }
+        }
+        return groups;
+      }
+
+      function openOcrMatchModal() {
+        closeAllMenus();
+        const listEl = $('ocrMatchList');
+        if (!listEl) return;
+        const groups = collectOcrPageGroups();
+        if (!groups.length) {
+          showToast('Aún no hay coordenadas OCR cargadas para emparejar.', 'warn');
+          return;
+        }
+        if (!state.pages.length) {
+          showToast('Primero carga tus imágenes limpias para poder emparejarlas con el OCR.', 'warn');
+          return;
+        }
+        relinkScriptLinesToLoadedPages();
+        const refreshed = collectOcrPageGroups();
+        listEl.innerHTML = '';
+        refreshed.forEach((g, idx) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,0.02);';
+
+          const left = document.createElement('div');
+          left.style.cssText = 'min-width:0;';
+          const title = document.createElement('div');
+          title.style.cssText = 'font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+          title.textContent = `Pág ${idx + 1} · ${g.filename}`;
+          title.title = g.filename;
+          const sub = document.createElement('div');
+          sub.style.cssText = 'font-size:11px;color:var(--text-muted);';
+          sub.textContent = `${g.lineCount} ${g.lineCount === 1 ? 'globo OCR' : 'globos OCR'}`;
+          left.appendChild(title);
+          left.appendChild(sub);
+
+          const arrow = document.createElement('span');
+          arrow.style.cssText = 'color:var(--text-muted);font-size:12px;';
+          arrow.textContent = '→';
+
+          const sel = document.createElement('select');
+          sel.dataset.ocrKey = g.key;
+          sel.dataset.origIdx = String(g.originalPageIndex);
+          sel.dataset.ocrFilename = g.filename;
+          sel.style.cssText = 'width:100%;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg-elevated, #1a1a22);color:var(--text);font-size:12px;';
+
+          const optNone = document.createElement('option');
+          optNone.value = '__UNASSIGNED__';
+          optNone.textContent = '— Sin asignar —';
+          sel.appendChild(optNone);
+
+          state.pages.forEach((pg, pi) => {
+            const opt = document.createElement('option');
+            opt.value = pg.id;
+            opt.textContent = `#${pi + 1} · ${pg.name}`;
+            sel.appendChild(opt);
+          });
+
+          const curIdx = g.currentPageIndex;
+          if (curIdx >= 0 && curIdx < state.pages.length) {
+            sel.value = state.pages[curIdx].id;
+          } else {
+            sel.value = '__UNASSIGNED__';
+          }
+
+          row.appendChild(left);
+          row.appendChild(arrow);
+          row.appendChild(sel);
+          listEl.appendChild(row);
+        });
+        $('ocrMatchModal').classList.add('open');
+      }
+
+      const closeOcrMatchModal = () => { if ($('ocrMatchModal')) $('ocrMatchModal').classList.remove('open'); };
+      if ($('btnOpenOcrMatchModal')) $('btnOpenOcrMatchModal').addEventListener('click', openOcrMatchModal);
+      if ($('btnTopOcrMatch')) $('btnTopOcrMatch').addEventListener('click', openOcrMatchModal);
+      if ($('btnCloseOcrMatchModal')) $('btnCloseOcrMatchModal').addEventListener('click', closeOcrMatchModal);
+      if ($('btnCancelOcrMatchModal')) $('btnCancelOcrMatchModal').addEventListener('click', closeOcrMatchModal);
+      if ($('btnOcrAutoMatchNum')) {
+        $('btnOcrAutoMatchNum').addEventListener('click', () => {
+          const selects = Array.from(document.querySelectorAll('#ocrMatchList select'));
+          selects.forEach((sel, idx) => {
+            const fname = sel.dataset.ocrFilename || '';
+            const num = extractPageNumberFromFilename(fname);
+            let hit = -1;
+            if (num !== null) hit = state.pages.findIndex(p => extractPageNumberFromFilename(p.name) === num);
+            if (hit < 0 && idx < state.pages.length) hit = idx;
+            sel.value = (hit >= 0 && state.pages[hit]) ? state.pages[hit].id : '__UNASSIGNED__';
+          });
+        });
+      }
+      if ($('btnOcrAutoMatchOrder')) {
+        $('btnOcrAutoMatchOrder').addEventListener('click', () => {
+          const selects = Array.from(document.querySelectorAll('#ocrMatchList select'));
+          selects.forEach((sel, idx) => {
+            sel.value = (idx < state.pages.length && state.pages[idx]) ? state.pages[idx].id : '__UNASSIGNED__';
+          });
+        });
+      }
+      if ($('btnApplyOcrMatch')) {
+        $('btnApplyOcrMatch').addEventListener('click', () => {
+          state.ocrPageManualMap = state.ocrPageManualMap || {};
+          const selects = Array.from(document.querySelectorAll('#ocrMatchList select'));
+          let assigned = 0;
+          selects.forEach(sel => {
+            const key = sel.dataset.ocrKey;
+            if (!key) return;
+            state.ocrPageManualMap[key] = sel.value;
+            if (sel.value !== '__UNASSIGNED__') assigned++;
+          });
+          relinkScriptLinesToLoadedPages();
+          closeOcrMatchModal();
+          syncAllUI();
+          render();
+          scheduleSessionAutoSave(800);
+          showToast(`Emparejamiento OCR aplicado (${assigned}/${selects.length} páginas enlazadas).`, 'success');
+        });
+      }
+
       function loadMultiPageOcrResult(res, autoPlace) {
+        state.ocrPageManualMap = {};
         const allLines = [];
         res.pages.forEach((pg, pi) => {
           const mappedIdx = matchLoadedPageIndexForFilename(pg.filename, pi);
@@ -5614,7 +5825,7 @@
             const item = state.scriptLines[idx];
             if (item && item.type === 'line') {
               const linked = state.layers.find(l => l.lineIndex === idx);
-              if (linked) state.selectedLayerId = linked.id;
+              if (linked) setSingleSelectedLayer(linked.id);
               else if (item.styleId) {
                 const st = state.styles.find(x => x.id === item.styleId);
                 if (st) { state.activeStyleId = st.id; state.toolStyle = resolveStyleWithTopLocks(st); }
@@ -5978,7 +6189,7 @@
           else if (e.key === 'ArrowRight') { e.preventDefault(); selTargets.forEach(l => l.offsetX += step); clampAnyWm(); syncToolbarUI(); render(); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); selTargets.forEach(l => l.offsetY -= step); clampAnyWm(); syncToolbarUI(); render(); }
           else if (e.key === 'ArrowDown') { e.preventDefault(); selTargets.forEach(l => l.offsetY += step); clampAnyWm(); syncToolbarUI(); render(); }
-          else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); state.layers = state.layers.filter(l => l.id !== sel.id); state.selectedLayerId = null; pushHistory('Eliminar capa'); syncAllUI(); render(); }
+          else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); const delIds = new Set(selTargets.map(l => l.id)); state.layers = state.layers.filter(l => !delIds.has(l.id)); setSingleSelectedLayer(null); pushHistory(selTargets.length > 1 ? `Eliminar ${selTargets.length} capas` : 'Eliminar capa'); syncAllUI(); render(); }
         } else {
           const panStep = e.shiftKey ? 240 : 85;
           if (e.key === 'ArrowDown') { e.preventDefault(); state.panY -= panStep; clampPan(); render(); }
@@ -6150,7 +6361,7 @@
         }
 
         const stemOf = (n) => String(n || '').replace(/\.[^.]+$/, '').toLowerCase().trim();
-        const numOf = (n) => { const m = stemOf(n).match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : null; };
+        const numOf = (n) => extractPageNumberFromFilename(n);
 
         window.addEventListener('message', async (ev) => {
           if (ev.source !== hostWin || ev.data?.token !== token) return;
@@ -6213,7 +6424,8 @@
                 const usedImg = new Set();
                 m.data.pages.forEach((p, idx) => {
                   const pName = String(p.filename || p.name || '');
-                  const found = imgMap.get(pName.toLowerCase()) || imgMap.get(stemOf(pName)) || imgList[idx] || null;
+                  const pNum = extractPageNumberFromFilename(pName);
+                  const found = imgMap.get(pName.toLowerCase()) || imgMap.get(stemOf(pName)) || (pNum !== null ? imgList.find(im => !usedImg.has(im) && extractPageNumberFromFilename(im.name) === pNum) : null) || imgList[idx] || null;
                   if (found) {
                     usedImg.add(found);
                     const matchedRaw = findMatchingRaw(found.name, idx);
