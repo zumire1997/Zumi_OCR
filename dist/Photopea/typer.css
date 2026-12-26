@@ -1912,3 +1912,34 @@
       .layer-item .layer-mini-btn { opacity: 0.85; }
       .inline-editor textarea { touch-action: manipulation; }
     }
+
+
+/* One-click SFX Deformation Presets */
+.sfx-warp-presets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.sfx-preset-btn {
+  padding: 5px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+  text-align: center;
+}
+.sfx-preset-btn:hover {
+  background: rgba(168, 130, 255, 0.14);
+  border-color: rgba(168, 130, 255, 0.55);
+  color: var(--text);
+}
+.sfx-preset-btn.active {
+  background: rgba(168, 130, 255, 0.24);
+  border-color: var(--accent, #a882ff);
+  color: #fff;
+}

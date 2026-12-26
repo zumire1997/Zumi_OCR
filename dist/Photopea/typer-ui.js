@@ -238,7 +238,7 @@
           if (document.activeElement !== $('inpMotionDist')) $('inpMotionDist').value = mDist;
         }
 
-        document.querySelectorAll('.shaper-btn').forEach(btn => btn.classList.toggle('active', (s.shapeBias || 'balanced') === btn.dataset.shape));
+        document.querySelectorAll('.shaper-btn').forEach(btn => btn.classList.toggle('active', (s.shapeBias || 'diamond') === btn.dataset.shape));
         $('btnShowOcrBoxes').classList.toggle('active', state.showOcrBoxes);
         $('btnShowContours').classList.toggle('active', state.showContours);
         $('btnPasteMode').classList.toggle('active', state.pasteMode);
@@ -267,10 +267,11 @@
         }
         renderBottomQuickStylesBar();
 
-        // Sync Left Tool Rail & keep Text Editing Options Bar visible across Text (T), Move (V), and Hand (H)
+        // Sync Left Tool Rail & contextual top options bar (Text vs Mask/Eraser)
         const toolMeta = {
           select: { icon: 'mouse-pointer-2', tip: 'Herramienta Mover / Seleccionar (V)', group: 'optsGroupText' },
           text: { icon: 'message-square-text', tip: 'Herramienta Texto en globo (T)', group: 'optsGroupText' },
+          mask: { icon: 'eraser', tip: 'Borrador / Máscara de texto (E · Alt restaura · [ ] tamaño)', group: 'optsGroupMask' },
           hand: { icon: 'hand', tip: 'Herramienta Mano (H)', group: 'optsGroupText' },
           zoom: { icon: 'search', tip: 'Herramienta Lupa / Zoom (Z · Clic acerca, Alt+Clic aleja)', group: 'optsGroupText' }
         };
@@ -278,14 +279,34 @@
           b.classList.toggle('active', b.dataset.tool === state.activeTool);
         });
         const tm = toolMeta[state.activeTool] || toolMeta.text;
-        if ($('optsGroupText')) $('optsGroupText').classList.add('active');
+        const isMaskTool = state.activeTool === 'mask';
+        if ($('optsGroupText')) $('optsGroupText').classList.toggle('active', !isMaskTool);
+        if ($('optsGroupMask')) $('optsGroupMask').classList.toggle('active', isMaskTool);
+        if (isMaskTool) {
+          if ($('btnMaskModeErase')) $('btnMaskModeErase').classList.toggle('active', state.maskBrushMode !== 'restore');
+          if ($('btnMaskModeRestore')) $('btnMaskModeRestore').classList.toggle('active', state.maskBrushMode === 'restore');
+          if ($('rngMaskSize')) $('rngMaskSize').value = state.maskBrushSize || 28;
+          if ($('lblMaskSize')) $('lblMaskSize').textContent = `${state.maskBrushSize || 28}px`;
+          if ($('rngMaskHardness')) $('rngMaskHardness').value = state.maskBrushHardness ?? 85;
+          if ($('lblMaskHardness')) $('lblMaskHardness').textContent = `${state.maskBrushHardness ?? 85}%`;
+          const maskCount = (sel && Array.isArray(sel.maskStrokes)) ? sel.maskStrokes.length : 0;
+          if ($('btnMaskClear')) $('btnMaskClear').disabled = !(sel && maskCount > 0);
+          if ($('lblMaskTarget')) {
+            if (!sel) {
+              $('lblMaskTarget').textContent = 'Haz clic sobre una capa de texto para borrar';
+            } else {
+              const previewTxt = isWatermarkLayer(sel) ? 'Marca de agua' : (sel.text || 'Texto').replace(/\s+/g, ' ').slice(0, 26);
+              $('lblMaskTarget').textContent = `Capa: ${previewTxt}${maskCount ? ` · ${maskCount} trazos` : ''}`;
+            }
+          }
+        }
         if ($('activeToolBadge')) {
           $('activeToolBadge').title = tm.tip;
           $('activeToolBadge').innerHTML = `<i data-lucide="${tm.icon}" width="14" height="14"></i>`;
         }
         if ($('lblShaperActive')) {
-          const shNames = { narrow: 'Estrecho', balanced: 'Equilibrado', wide: 'Ancho' };
-          $('lblShaperActive').textContent = shNames[s.shapeBias || 'balanced'] || 'Equilibrado';
+          const shNames = { diamond: 'Rombo', narrow: 'Estrecho', balanced: 'Equilibrado', wide: 'Ancho' };
+          $('lblShaperActive').textContent = shNames[s.shapeBias || 'diamond'] || 'Rombo';
         }
 
         $('inpTolerance').value = state.tolerance;
@@ -308,12 +329,23 @@
         $('btnNarrationBgToggle').classList.toggle('active', !!s.boxBgEnabled);
         $('inpBoxBgColor').value = s.boxBgColor || '#ffffff';
 
+        const sfx = makeDefaultSfx(s.sfx || {});
+        document.querySelectorAll('.sfx-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.sfxPreset === (sfx.preset || 'none')));
+        if ($('btnSfxFollowCurve')) {
+          $('btnSfxFollowCurve').classList.toggle('active', sfx.followCurve !== false);
+          $('btnSfxFollowCurve').textContent = `Girar letras: ${sfx.followCurve !== false ? 'Sí' : 'No'}`;
+        }
+        if ($('btnSeparateSfxLetters')) {
+          $('btnSeparateSfxLetters').disabled = !(sel && !isWatermarkLayer(sel) && (sel.text || '').trim().length > 1);
+        }
         $('selWarpType').value = warp.type || 'none';
         const setSliderNum = (rngId, inpId, val) => {
           const r = $(rngId), n = $(inpId);
           if (r) r.value = val;
           if (n && document.activeElement !== n) n.value = val;
         };
+        setSliderNum('rngSfxIntensity', 'inpSfxIntensity', Math.round(sfx.intensity ?? 10));
+        setSliderNum('rngSfxTaper', 'inpSfxTaper', Math.round(sfx.taper ?? 0));
         setSliderNum('rngWarpBend', 'inpWarpBend', Math.round(warp.bend || 0));
         setSliderNum('rngWarpDistH', 'inpWarpDistH', Math.round(warp.distH || 0));
         setSliderNum('rngWarpDistV', 'inpWarpDistV', Math.round(warp.distV || 0));
@@ -1370,6 +1402,44 @@
         }
 
         const pt = screenToImage(e.clientX, e.clientY);
+
+        // Non-destructive Text Layer Mask / Eraser tool (E)
+        if (state.activeTool === 'mask') {
+          let target = getSelectedLayer();
+          if (!target || !target.visible) {
+            const hitForMask = hitTestLayer(pt.x, pt.y);
+            if (hitForMask) {
+              setSingleSelectedLayer(hitForMask.id);
+              target = hitForMask;
+            }
+          }
+          if (!target) {
+            showToast('Selecciona primero la capa de texto que quieres enmascarar (o haz clic sobre ella).', 'info');
+            return;
+          }
+          if (target.locked) {
+            showToast('Capa bloqueada: desbloquéala en Capas para usar el borrador.', 'info');
+            return;
+          }
+          if (!Array.isArray(target.maskStrokes)) target.maskStrokes = [];
+          const effMode = e.altKey
+            ? (state.maskBrushMode === 'erase' ? 'restore' : 'erase')
+            : state.maskBrushMode;
+          const ox = target.offsetX || 0, oy = target.offsetY || 0;
+          const stroke = {
+            mode: effMode,
+            size: state.maskBrushSize || 28,
+            hardness: state.maskBrushHardness ?? 85,
+            points: [{ x: pt.x - ox, y: pt.y - oy }]
+          };
+          target.maskStrokes.push(stroke);
+          state.drawingMaskStroke = { layer: target, stroke };
+          state.maskHoverPt = pt;
+          state.maskAltPressed = !!e.altKey;
+          syncToolbarUI();
+          render();
+          return;
+        }
         const quadHit = hitTestQuadCorner(pt.x, pt.y);
         if (quadHit) { state.draggingQuadCorner = quadHit; return; }
 
@@ -1577,6 +1647,29 @@
           state.panY = state.dragStart.panY + (e.clientY - state.dragStart.y);
           clampPan(); render(); return;
         }
+        if (state.drawingMaskStroke) {
+          const dm = state.drawingMaskStroke;
+          const ox = dm.layer.offsetX || 0, oy = dm.layer.offsetY || 0;
+          const lx = pt.x - ox, ly = pt.y - oy;
+          const pts = dm.stroke.points;
+          const last = pts[pts.length - 1];
+          if (!last || Math.hypot(lx - last.x, ly - last.y) >= 1.5) {
+            pts.push({ x: lx, y: ly });
+          }
+          state.maskHoverPt = pt;
+          state.maskAltPressed = !!e.altKey;
+          render();
+          return;
+        }
+        if (state.activeTool === 'mask') {
+          state.maskHoverPt = (e.target === canvas) ? pt : null;
+          state.maskAltPressed = !!e.altKey;
+          if (e.target === canvas) {
+            canvas.style.cursor = state.spacePressed ? 'grab' : 'none';
+            render();
+            return;
+          }
+        }
         if (state.draggingWmResize) {
           const r = state.draggingWmResize;
           const dist = Math.max(12, Math.hypot(pt.x - r.cx, pt.y - r.cy));
@@ -1726,7 +1819,15 @@
           render();
           return;
         }
-        if (state.isPanning) { state.isPanning = false; state.dragStart = null; canvas.style.cursor = state.panTool ? 'grab' : (state.pasteMode ? 'crosshair' : 'default'); return; }
+        if (state.drawingMaskStroke) {
+          const dm = state.drawingMaskStroke;
+          state.drawingMaskStroke = null;
+          pushHistory(dm.stroke.mode === 'restore' ? 'Restaurar máscara de texto' : 'Borrar parte de texto (máscara)');
+          syncToolbarUI();
+          render();
+          return;
+        }
+        if (state.isPanning) { state.isPanning = false; state.dragStart = null; updateCanvasCursorForTool(); return; }
         if (state.draggingWmResize) { commitWatermarkPosition(state.draggingWmResize.layer); state.draggingWmResize = null; pushHistory('Redimensionar marca'); syncAllUI(); render(); return; }
         if (state.draggingTextResize) { const moved = state.draggingTextResize.moved; state.draggingTextResize = null; if (moved) pushHistory('Ajustar ancho de texto'); syncAllUI(); render(); return; }
         if (state.draggingQuadCorner) { state.draggingQuadCorner = null; pushHistory('Ajustar perspectiva 4 pts'); syncAllUI(); return; }
@@ -1772,6 +1873,13 @@
             if (typeof typerConfig === 'undefined' || typerConfig.autoAdvance) advanceToNextDialogueLine();
             pushHistory('Crear caja narración'); syncAllUI(); render();
           }
+        }
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        if (state.maskHoverPt) {
+          state.maskHoverPt = null;
+          if (state.activeTool === 'mask') render();
         }
       });
 
@@ -2736,6 +2844,7 @@
       function updateCanvasCursorForTool(altPressed = false) {
         if (state.spacePressed || state.activeTool === 'hand') canvas.style.cursor = 'grab';
         else if (state.activeTool === 'zoom') canvas.style.cursor = altPressed ? 'zoom-out' : 'zoom-in';
+        else if (state.activeTool === 'mask') canvas.style.cursor = 'none';
         else if (state.activeTool === 'text' && state.pasteMode) canvas.style.cursor = 'crosshair';
         else if (state.activeTool === 'text' && !state.pasteMode) canvas.style.cursor = 'text';
         else if (state.activeTool === 'perspective') canvas.style.cursor = 'crosshair';
@@ -2759,6 +2868,44 @@
       document.querySelectorAll('.tool-rail-btn[data-tool]').forEach(btn => {
         btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
       });
+
+      // Mask / Eraser contextual options bar handlers
+      if ($('btnMaskModeErase')) {
+        $('btnMaskModeErase').addEventListener('click', () => {
+          state.maskBrushMode = 'erase';
+          syncToolbarUI(); render();
+        });
+      }
+      if ($('btnMaskModeRestore')) {
+        $('btnMaskModeRestore').addEventListener('click', () => {
+          state.maskBrushMode = 'restore';
+          syncToolbarUI(); render();
+        });
+      }
+      if ($('rngMaskSize')) {
+        $('rngMaskSize').addEventListener('input', (e) => {
+          state.maskBrushSize = clamp(Number(e.target.value) || 28, 4, 160);
+          if ($('lblMaskSize')) $('lblMaskSize').textContent = `${state.maskBrushSize}px`;
+          render();
+        });
+      }
+      if ($('rngMaskHardness')) {
+        $('rngMaskHardness').addEventListener('input', (e) => {
+          state.maskBrushHardness = clamp(Number(e.target.value) || 85, 0, 100);
+          if ($('lblMaskHardness')) $('lblMaskHardness').textContent = `${state.maskBrushHardness}%`;
+        });
+      }
+      if ($('btnMaskClear')) {
+        $('btnMaskClear').addEventListener('click', () => {
+          const sel = getSelectedLayer();
+          if (!sel || !Array.isArray(sel.maskStrokes) || !sel.maskStrokes.length) return;
+          sel.maskStrokes = [];
+          pushHistory('Limpiar máscara de texto');
+          syncToolbarUI();
+          render();
+          showToast('Máscara limpiada: texto restaurado por completo.', 'success');
+        });
+      }
 
       function applyTextSubMode(m) {
         state.activeTool = 'text';
@@ -3014,6 +3161,7 @@
           ocrBox: source.ocrBox ? { ...source.ocrBox } : null,
           quad: source.quad ? source.quad.map(p => ({ ...p })) : null,
           richSpans: Array.isArray(source.richSpans) && source.richSpans.length ? source.richSpans.map(sp => ({ ...sp })) : [],
+          maskStrokes: cloneMaskStrokes(source.maskStrokes),
           transform: makeDefaultTransform(source.transform || {}),
           style: cloneStyle(source.style),
           geometry: source.geometry,
@@ -3086,6 +3234,7 @@
           perspectiveEnabled: !!source.perspectiveEnabled,
           quad: source.quad ? source.quad.map(p => ({ ...p })) : null,
           richSpans: Array.isArray(source.richSpans) && source.richSpans.length ? source.richSpans.map(sp => ({ ...sp })) : [],
+          maskStrokes: cloneMaskStrokes(source.maskStrokes),
           transform: makeDefaultTransform(source.transform || {}),
           style: cloneStyle(source.style),
           _renderedFontSize: (source.layout && source.layout.fontSize) ? source.layout.fontSize : source.style.fontSize,
@@ -3177,6 +3326,7 @@
             perspectiveEnabled: !!sn.perspectiveEnabled,
             quad: nextQuad,
             richSpans: Array.isArray(sn.richSpans) ? sn.richSpans.map(sp => ({ ...sp })) : [],
+            maskStrokes: cloneMaskStrokes(sn.maskStrokes),
             transform: makeDefaultTransform(sn.transform || {}),
             style: st,
             geometry: null,
@@ -3916,10 +4066,151 @@
       bindSliderWithNumber('rngWarpBend', 'inpWarpBend', -100, 100, 0, (v, lbl) => updateWarpProp('bend', v, lbl || null), 'Curvatura');
       bindSliderWithNumber('rngWarpDistH', 'inpWarpDistH', -100, 100, 0, (v, lbl) => updateWarpProp('distH', v, lbl || null), 'Dist. H');
       bindSliderWithNumber('rngWarpDistV', 'inpWarpDistV', -100, 100, 0, (v, lbl) => updateWarpProp('distV', v, lbl || null), 'Dist. V');
-      $('btnResetWarp').addEventListener('click', () => {
-        const fresh = makeDefaultWarp(); state.toolStyle.warp = { ...fresh };
-        const sel = getSelectedLayer(); if (sel) { sel.style.warp = { ...fresh }; rebuildLayerRenderCache(sel); pushHistory('Resetear deformación'); }
+      const SFX_LETTER_PRESETS = {
+        none:        { label: 'Normal',     intensity: 0,  taper: 0,   followCurve: true },
+        cascadeDown: { label: 'Caída ↘',    intensity: 10, taper: -20, followCurve: true },
+        cascadeUp:   { label: 'Subida ↗',   intensity: 10, taper: 18,  followCurve: true },
+        arcUp:       { label: 'Arco ↑',     intensity: 10, taper: 0,   followCurve: true },
+        arcDown:     { label: 'Arco ↓',     intensity: 10, taper: 0,   followCurve: true },
+        jitter:      { label: 'Temblor',    intensity: 10, taper: 0,   followCurve: true },
+        bounce:      { label: 'Rebote',     intensity: 10, taper: 0,   followCurve: true },
+        impact:      { label: 'Impacto',    intensity: 10, taper: 0,   followCurve: true },
+        waveEcho:    { label: 'Onda / Eco', intensity: 10, taper: -20, followCurve: true },
+        bulge:       { label: 'Abombado',   intensity: 10, taper: 0,   followCurve: true }
+      };
+
+      function updateSfxProp(prop, val, historyLabel = null) {
+        if (!state.toolStyle.sfx) state.toolStyle.sfx = makeDefaultSfx();
+        state.toolStyle.sfx[prop] = val;
+        const sel = getSelectedTextLayer();
+        if (sel) {
+          if (!sel.style.sfx) sel.style.sfx = makeDefaultSfx();
+          sel.style.sfx[prop] = val;
+          rebuildLayerRenderCache(sel);
+          if (historyLabel) pushHistory(historyLabel);
+        }
+        syncToolbarUI(); render();
+      }
+
+      function applySfxLetterPreset(key) {
+        const preset = SFX_LETTER_PRESETS[key];
+        if (!preset) return;
+        const freshSfx = makeDefaultSfx({
+          preset: key,
+          intensity: preset.intensity,
+          taper: preset.taper,
+          followCurve: preset.followCurve
+        });
+        state.toolStyle.sfx = { ...freshSfx };
+        const sel = getSelectedTextLayer();
+        if (sel) {
+          sel.style.sfx = { ...freshSfx };
+          sel.style.warp = makeDefaultWarp();
+          if (key === 'none' && sel.transform) {
+            sel.transform.rotation = 0; sel.transform.skewX = 0; sel.transform.skewY = 0;
+          }
+          rebuildLayerRenderCache(sel);
+          pushHistory(`SFX: ${preset.label}`);
+        }
         syncToolbarUI(); renderLayersUI(); render();
+      }
+
+      function separateSelectedSfxLetters() {
+        const sel = getSelectedTextLayer();
+        if (!sel || !sel.layout) {
+          showToast('Selecciona una capa de texto/SFX para separar sus letras.', 'info');
+          return;
+        }
+        const probe = document.createElement('canvas').getContext('2d');
+        const glyphs = computeSfxGlyphsForLayer(sel, probe).filter(gl => gl.ch && gl.ch.trim().length > 0);
+        if (glyphs.length <= 1) {
+          showToast('La capa necesita al menos 2 letras para separarse.', 'info');
+          return;
+        }
+        const ox = sel.offsetX || 0, oy = sel.offsetY || 0;
+        const tr = sel.transform || makeDefaultTransform();
+        const layerRotRad = ((tr.rotation || 0) * Math.PI) / 180;
+        const cosR = Math.cos(layerRotRad), sinR = Math.sin(layerRotRad);
+        const cx = sel.layout.bbox.x + sel.layout.bbox.w / 2;
+        const cy = sel.layout.bbox.y + sel.layout.bbox.h / 2;
+        const srcIdx = state.layers.findIndex(l => l.id === sel.id);
+
+        const createdIds = [];
+        const newLayers = glyphs.map(gl => {
+          const dx = gl.x - cx, dy = gl.y - cy;
+          const worldX = cx + ox + (dx * cosR - dy * sinR);
+          const worldY = cy + oy + (dx * sinR + dy * cosR);
+          const st = cloneStyle(sel.style);
+          st.autoFit = false;
+          st.fontSize = Math.round(gl.fontSize * 10) / 10;
+          st.sfx = makeDefaultSfx();
+          st.warp = makeDefaultWarp();
+          const lyr = {
+            id: uid('layer'),
+            lineIndex: null,
+            text: gl.ch,
+            mode: 'floating',
+            seedX: worldX,
+            seedY: worldY,
+            ocrBox: null,
+            manualWidth: null,
+            manualHeight: null,
+            x: worldX - gl.w / 2,
+            y: worldY - gl.h / 2,
+            w: Math.max(16, gl.w),
+            h: Math.max(16, gl.h),
+            offsetX: 0,
+            offsetY: 0,
+            visible: true,
+            locked: false,
+            perspectiveEnabled: false,
+            quad: null,
+            maskStrokes: [],
+            transform: makeDefaultTransform({
+              rotation: Math.round(((tr.rotation || 0) + (gl.rotDeg || 0)) * 10) / 10,
+              skewX: tr.skewX || 0,
+              skewY: tr.skewY || 0,
+              scaleX: tr.scaleX || 100,
+              scaleY: tr.scaleY || 100
+            }),
+            style: st,
+            geometry: null,
+            layout: null,
+            renderCache: null
+          };
+          computeLayerLayout(lyr, false);
+          createdIds.push(lyr.id);
+          return lyr;
+        });
+
+        if (srcIdx >= 0) state.layers.splice(srcIdx, 1, ...newLayers);
+        else state.layers.push(...newLayers);
+        state.selectedLayerIds = createdIds;
+        state.selectedLayerId = createdIds[0] || null;
+        pushHistory(`Separar letras SFX (${newLayers.length})`);
+        syncAllUI(); render();
+        showToast(`SFX separado en ${newLayers.length} capas editables: ahora puedes mover, rotar o escalar cada letra.`, 'success');
+      }
+
+      bindSliderWithNumber('rngSfxIntensity', 'inpSfxIntensity', 0, 100, 10, (v, lbl) => updateSfxProp('intensity', v, lbl || null), 'Intensidad SFX');
+      bindSliderWithNumber('rngSfxTaper', 'inpSfxTaper', -65, 65, 0, (v, lbl) => updateSfxProp('taper', v, lbl || null), 'Escala final SFX');
+      if ($('btnSfxFollowCurve')) {
+        $('btnSfxFollowCurve').addEventListener('click', () => {
+          const sel = getSelectedTextLayer();
+          const cur = (sel && sel.style && sel.style.sfx) ? sel.style.sfx.followCurve !== false : (state.toolStyle.sfx?.followCurve !== false);
+          updateSfxProp('followCurve', !cur, 'Alternar giro de letras SFX');
+        });
+      }
+      if ($('btnSeparateSfxLetters')) {
+        $('btnSeparateSfxLetters').addEventListener('click', separateSelectedSfxLetters);
+      }
+
+      document.querySelectorAll('.sfx-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applySfxLetterPreset(btn.dataset.sfxPreset));
+      });
+
+      $('btnResetWarp').addEventListener('click', () => {
+        applySfxLetterPreset('none');
       });
       bindSliderWithNumber('rngRotation', 'inpRotation', -180, 180, 0, (v, lbl) => updateTransformProp('rotation', v, lbl || null), 'Rotación');
       bindSliderWithNumber('rngSkewX', 'inpSkewX', -45, 45, 0, (v, lbl) => updateTransformProp('skewX', v, lbl || null), 'Sesgo X');
@@ -5045,6 +5336,7 @@
           ocrBox: l.ocrBox ? { ...l.ocrBox } : null,
           quad: l.quad ? l.quad.map(p => ({ ...p })) : null,
           richSpans: Array.isArray(l.richSpans) ? l.richSpans.map(sp => ({ ...sp })) : [],
+          maskStrokes: cloneMaskStrokes(l.maskStrokes),
           geometry: null, layout: null, renderCache: null
         };
         if (!isWatermarkLayer(rebuilt)) computeLayerLayout(rebuilt, !rebuilt.quad && rebuilt.mode === 'bubble');
@@ -6138,6 +6430,22 @@
           const k = e.key.toLowerCase();
           if (k === 'v') { e.preventDefault(); setActiveTool('select'); return; }
           if (k === 't') { e.preventDefault(); setActiveTool('text'); return; }
+          if (k === 'e') { e.preventDefault(); setActiveTool('mask'); return; }
+          if (k === 'x' && state.activeTool === 'mask') {
+            e.preventDefault();
+            state.maskBrushMode = state.maskBrushMode === 'erase' ? 'restore' : 'erase';
+            syncToolbarUI(); render(); return;
+          }
+          if (e.key === '[' && state.activeTool === 'mask') {
+            e.preventDefault();
+            state.maskBrushSize = clamp((state.maskBrushSize || 28) - (state.maskBrushSize > 30 ? 6 : 3), 4, 160);
+            syncToolbarUI(); render(); return;
+          }
+          if (e.key === ']' && state.activeTool === 'mask') {
+            e.preventDefault();
+            state.maskBrushSize = clamp((state.maskBrushSize || 28) + (state.maskBrushSize >= 30 ? 6 : 3), 4, 160);
+            syncToolbarUI(); render(); return;
+          }
           if (k === 'p') { e.preventDefault(); setRightTab('transform', true); return; }
           if (k === 'h') { e.preventDefault(); setActiveTool('hand'); return; }
           if (k === 'z') { e.preventDefault(); setActiveTool('zoom'); return; }
@@ -6201,9 +6509,11 @@
       window.addEventListener('keyup', (e) => {
         if (e.code === 'Space') { state.spacePressed = false; if (!state.isPanning) updateCanvasCursorForTool(e.altKey); }
         else if (e.key === 'Alt' && state.activeTool === 'zoom') updateCanvasCursorForTool(false);
+        else if (e.key === 'Alt' && state.activeTool === 'mask') { state.maskAltPressed = false; render(); }
       });
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Alt' && state.activeTool === 'zoom') updateCanvasCursorForTool(true);
+        else if (e.key === 'Alt' && state.activeTool === 'mask') { state.maskAltPressed = true; render(); }
       });
 
       stage.addEventListener('dragover', (e) => e.preventDefault());

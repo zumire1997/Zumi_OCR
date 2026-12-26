@@ -372,6 +372,7 @@
           visible: l.visible, locked: l.locked, perspectiveEnabled: !!l.perspectiveEnabled,
           quad: l.quad ? l.quad.map(p => ({ ...p })) : null,
           richSpans: Array.isArray(l.richSpans) && l.richSpans.length ? l.richSpans.map(sp => ({ ...sp })) : [],
+          maskStrokes: cloneMaskStrokes(l.maskStrokes),
           transform: makeDefaultTransform(l.transform || {}), style: cloneStyle(l.style)
         }));
       }
@@ -1215,6 +1216,7 @@
               transform: makeDefaultTransform(l.transform || {}),
               ocrBox: l.ocrBox ? { ...l.ocrBox } : null,
               quad: l.quad ? l.quad.map(p => ({ ...p })) : null,
+              maskStrokes: cloneMaskStrokes(l.maskStrokes),
               geometry: null, layout: null, renderCache: null
             }));
             restoredPages.push({

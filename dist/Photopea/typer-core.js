@@ -304,6 +304,16 @@
         return { type: 'none', bend: 0, distH: 0, distV: 0, ...overrides };
       }
 
+      function makeDefaultSfx(overrides = {}) {
+        return {
+          preset: 'none',
+          intensity: 10,
+          taper: 0,
+          followCurve: true,
+          ...overrides
+        };
+      }
+
       function makeDefaultTransform(overrides = {}) {
         return { rotation: 0, skewX: 0, skewY: 0, scaleX: 100, scaleY: 100, ...overrides };
       }
@@ -320,9 +330,9 @@
       const BASE_TOOL_STYLE = {
         id: '_base_tool', folderId: '', name: 'Base', prefix: '', prefixes: [], dot: '#a882ff',
         mode: 'bubble', fontFamily: 'Comic Neue', fontSize: 28, bold: false, italic: false, uppercase: false,
-        align: 'center', lineHeight: 1.16, letterSpacing: 0, baselineShift: 0, shapeBias: 'balanced', color: '#14141d',
+        align: 'center', lineHeight: 1.16, letterSpacing: 0, baselineShift: 0, shapeBias: 'diamond', color: '#14141d',
         strokeEnabled: false, strokeColor: '#ffffff', strokeWidth: 4, margin: 12, autoFit: true,
-        boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp()
+        boxBgEnabled: false, boxBgColor: '#ffffff', fx: makeDefaultFx(), warp: makeDefaultWarp(), sfx: makeDefaultSfx()
       };
 
       const DEFAULT_FOLDERS = [];
@@ -476,7 +486,8 @@
           margin: isFinite(Number(raw.margin)) ? Number(raw.margin) : 12,
           autoFit: raw.autoFit !== undefined ? !!raw.autoFit : true,
           fx: makeDefaultFx(raw.fx || {}),
-          warp: makeDefaultWarp(raw.warp || {})
+          warp: makeDefaultWarp(raw.warp || {}),
+          sfx: makeDefaultSfx(raw.sfx || {})
         };
       }
 
@@ -520,6 +531,12 @@
         panX: 0,
         panY: 0,
         activeTool: 'text',
+        maskBrushMode: 'erase',
+        maskBrushSize: 28,
+        maskBrushHardness: 85,
+        maskHoverPt: null,
+        maskAltPressed: false,
+        drawingMaskStroke: null,
         upperDrawerCollapsed: false,
         panTool: false,
         draggingWmResize: null,
@@ -2418,10 +2435,71 @@
         return { lines, cost, hyphenCount };
       }
 
-      function packBalancedWords(words, maxWidths) {
+      const WEAK_LINE_END_WORDS = new Set(['y', 'e', 'o', 'u', 'a', 'de', 'el', 'la', 'los', 'las', 'un', 'una', 'en', 'con', 'por', 'que', 'al', 'del', 'su', 'mi', 'tu', 'se', 'me', 'te', 'le', 'lo', 'no']);
+
+      function evaluateMangaSilhouetteCost(lineWidths) {
+        const L = lineWidths.length;
+        if (L <= 1) return 0;
+        const maxW = Math.max(...lineWidths, 1);
+        const norm = lineWidths.map(w => w / maxW);
+        if (L === 2) {
+          // Slight preference for pyramid or inverted pyramid over dead-identical boxy pair when natural
+          const diff = Math.abs(norm[0] - norm[1]);
+          return diff < 0.08 ? 0.05 : -0.05;
+        }
+
+        let cost = 0;
+        // 1) Heavy penalty for hourglass / pinched middle (wide -> narrow -> wide)
+        for (let k = 1; k < L - 1; k++) {
+          const minNeighbor = Math.min(norm[k - 1], norm[k + 1]);
+          if (norm[k] < minNeighbor - 0.06) {
+            cost += 1.65 + (minNeighbor - norm[k]) * 3.0;
+          }
+        }
+
+        // 2) Classify silhouette: Diamond (Preferible) > Pyramid / Inverted Pyramid (Secundario)
+        let peakIdx = 0;
+        for (let k = 1; k < L; k++) if (norm[k] > norm[peakIdx]) peakIdx = k;
+
+        let risesClean = true;
+        for (let k = 0; k < peakIdx; k++) {
+          if (norm[k] > norm[k + 1] + 0.07) { risesClean = false; break; }
+        }
+        let fallsClean = true;
+        for (let k = peakIdx; k < L - 1; k++) {
+          if (norm[k + 1] > norm[k] + 0.07) { fallsClean = false; break; }
+        }
+
+        const isInteriorPeak = peakIdx >= 1 && peakIdx <= L - 2;
+        const hasDiamondTaper = norm[0] <= 0.92 && norm[L - 1] <= 0.92;
+
+        if (isInteriorPeak && risesClean && fallsClean && hasDiamondTaper) {
+          // PREFERIBLE: True Diamond (Rombo)
+          const mid = (L - 1) / 2;
+          const symErr = Math.abs(peakIdx - mid) / Math.max(1, mid);
+          const edgeBalance = Math.abs(norm[0] - norm[L - 1]) * 0.22;
+          cost += -0.62 + symErr * 0.16 + edgeBalance;
+        } else if ((peakIdx === L - 1 && risesClean) || (peakIdx === 0 && fallsClean)) {
+          // SECUNDARIO: Clean Pyramid or Inverted Pyramid
+          cost += -0.22;
+        } else {
+          // Irregular / jagged shape penalty
+          let turns = 0;
+          let prevDir = 0;
+          for (let k = 1; k < L; k++) {
+            const d = norm[k] - norm[k - 1];
+            const dir = Math.abs(d) < 0.05 ? 0 : (d > 0 ? 1 : -1);
+            if (dir !== 0 && prevDir !== 0 && dir !== prevDir) turns++;
+            if (dir !== 0) prevDir = dir;
+          }
+          if (turns >= 2) cost += 0.65 * turns;
+        }
+        return cost;
+      }
+
+      function packWordsWithProfile(words, maxWidths, profileMode = 'diamond') {
         const n = words.length, L = maxWidths.length;
         if (n === 0 || L === 0 || L > n) return null;
-        // Precompute word widths & space width
         const spaceW = measureCtx.measureText(' ').width;
         const wLens = words.map(w => measureCtx.measureText(w).width);
         const lineWidth = (i, j) => {
@@ -2429,25 +2507,53 @@
           for (let k = i; k <= j; k++) w += wLens[k] + (k > i ? spaceW : 0);
           return w;
         };
+
+        // Compute ideal target width per line according to requested silhouette profile
+        const mid = (L - 1) / 2;
+        const maxCap = Math.max(...maxWidths, 1);
+        const ideals = new Float64Array(L);
+        for (let l = 0; l < L; l++) {
+          const cap = maxWidths[l];
+          let env = 0.85;
+          if (profileMode === 'diamond' && L >= 3) {
+            const dist = Math.abs(l - mid) / Math.max(1, mid);
+            // Smooth diamond contour: ~90% at center, tapering down to ~50% at top/bottom tips
+            const targetNorm = 0.90 - 0.40 * Math.pow(dist, 1.2);
+            ideals[l] = Math.min(cap * 0.92, maxCap * targetNorm);
+          } else if (profileMode === 'pyramid' && L >= 2) {
+            const t = l / Math.max(1, L - 1); // 0 top -> 1 bottom
+            const targetNorm = 0.46 + 0.44 * t;
+            ideals[l] = Math.min(cap * 0.92, maxCap * targetNorm);
+          } else if (profileMode === 'invPyramid' && L >= 2) {
+            const t = l / Math.max(1, L - 1); // 0 top -> 1 bottom
+            const targetNorm = 0.90 - 0.44 * t;
+            ideals[l] = Math.min(cap * 0.92, maxCap * targetNorm);
+          } else {
+            ideals[l] = cap * env;
+          }
+        }
+
         const INF = 1e12;
         const dp = Array.from({ length: L + 1 }, () => new Float64Array(n + 1).fill(INF));
         const prev = Array.from({ length: L + 1 }, () => new Int32Array(n + 1).fill(-1));
         dp[0][0] = 0;
         for (let l = 1; l <= L; l++) {
           const cap = maxWidths[l - 1];
-          // Target ~84% fill on each scanline for a natural diamond/ellipse contour
-          const ideal = cap * 0.84;
+          const ideal = Math.max(1, ideals[l - 1]);
           for (let j = l; j <= n - (L - l); j++) {
             for (let i = l - 1; i < j; i++) {
               if (dp[l - 1][i] >= INF) continue;
               const lw = lineWidth(i, j - 1);
               if (lw > cap + 0.5) continue;
-              const ratio = lw / Math.max(1, ideal);
+              const ratio = lw / ideal;
               let cost = (1 - ratio) * (1 - ratio);
-              // Penalize awkward short single-word orphans on the final line
-              if (l === L && L >= 2 && (j - i) === 1 && lw < cap * 0.45) cost += 0.85;
-              // Slight penalty for top-heavy lines that are wider than middle lines
-              if (l === 1 && L >= 3 && lw > maxWidths[1] * 0.96) cost += 0.25;
+              // Avoid stranding a weak 1-2 letter Spanish connector at the end of a non-final line
+              if (l < L) {
+                const lastWordClean = words[j - 1].toLowerCase().replace(/[^a-záéíóúüñ]/gi, '');
+                if (WEAK_LINE_END_WORDS.has(lastWordClean)) cost += 0.22;
+              }
+              // Only penalize ugly orphan on balanced/wide mode (in diamond/invPyramid a short tip is desirable)
+              if (profileMode === 'balanced' && l === L && L >= 2 && (j - i) === 1 && lw < cap * 0.42) cost += 0.55;
               const total = dp[l - 1][i] + cost;
               if (total < dp[l][j]) { dp[l][j] = total; prev[l][j] = i; }
             }
@@ -2455,13 +2561,35 @@
         }
         if (dp[L][n] >= INF) return null;
         const lines = new Array(L);
+        const widths = new Array(L);
         let cur = n;
         for (let l = L; l >= 1; l--) {
           const start = prev[l][cur];
           lines[l - 1] = words.slice(start, cur).join(' ');
+          widths[l - 1] = lineWidth(start, cur - 1);
           cur = start;
         }
-        return { lines, cost: dp[L][n] / L };
+        const silCost = evaluateMangaSilhouetteCost(widths);
+        return { lines, widths, cost: (dp[L][n] / L) + silCost };
+      }
+
+      function packBalancedWords(words, maxWidths, shapeBias = 'diamond') {
+        const L = maxWidths.length;
+        if (shapeBias === 'diamond' || shapeBias === 'balanced') {
+          // Try Diamond (Preferible), Pyramid (Secundario), Inverted Pyramid (Secundario) and pick cleanest silhouette
+          const profiles = L >= 3 ? ['diamond', 'pyramid', 'invPyramid'] : ['diamond', 'pyramid', 'invPyramid', 'balanced'];
+          let best = null;
+          for (const prof of profiles) {
+            const cand = packWordsWithProfile(words, maxWidths, prof);
+            if (!cand) continue;
+            // In diamond mode, give diamond profile a gentle tie-breaker preference
+            const bonus = (shapeBias === 'diamond' && prof === 'diamond') ? -0.06 : 0;
+            const total = cand.cost + bonus;
+            if (!best || total < best.total) best = { ...cand, total };
+          }
+          return best ? { lines: best.lines, cost: best.total } : null;
+        }
+        return packWordsWithProfile(words, maxWidths, 'balanced');
       }
 
       function tryWrapIntoBubble(text, style, geometry, fontSize) {
@@ -2470,7 +2598,8 @@
         const paragraphs = display.split(/\r?\n/);
         const lineHeightPx = fontSize * style.lineHeight;
         measureCtx.font = buildCanvasFont(style, fontSize);
-        const widthFactor = style.shapeBias === 'narrow' ? 0.78 : style.shapeBias === 'wide' ? 0.98 : 0.90;
+        const shapeBias = style.shapeBias || 'diamond';
+        const widthFactor = shapeBias === 'narrow' ? 0.78 : shapeBias === 'wide' ? 0.98 : shapeBias === 'diamond' ? 0.92 : 0.90;
         const centerY = geometry.coreCenterY;
         const maxPossibleLines = Math.max(1, Math.floor(geometry.bounds.h / lineHeightPx));
 
@@ -2490,7 +2619,7 @@
           if (paragraphs.length === 1) {
             const words = paragraphs[0].trim().split(/\s+/).filter(Boolean);
             const widths = lineSpans.map(sp => sp[1] - sp[0]);
-            const res = packBalancedWords(words, widths);
+            const res = packBalancedWords(words, widths, shapeBias);
             if (res) { packed = res.lines; shapeCost = res.cost; }
           } else {
             // Multi-paragraph greedy fallback
@@ -3065,6 +3194,240 @@
         }
       }
 
+      function hasActiveSfxLayout(style) {
+        return !!(style && style.sfx && style.sfx.preset && style.sfx.preset !== 'none');
+      }
+
+      function computeSfxGlyphsForLayer(layer, measureCtx) {
+        const s = layer.style;
+        const layout = layer.layout;
+        const sfx = makeDefaultSfx(s.sfx || {});
+        const preset = sfx.preset || 'none';
+        const k = clamp(Number(sfx.intensity ?? 10) / 100, 0, 1.4);
+        const taper = clamp(Number(sfx.taper ?? 0) / 100, -0.7, 0.7);
+        const followCurve = sfx.followCurve !== false;
+        const baseFontSize = layout.fontSize || s.fontSize || 28;
+        const letterSp = Number(s.letterSpacing) || 0;
+        const lineHeightPx = layout.lineHeightPx || (baseFontSize * (Number(s.lineHeight) || 1.16));
+
+        measureCtx.font = buildCanvasFont(s, baseFontSize);
+        const allGlyphs = [];
+        const lines = layout.lines || [];
+
+        lines.forEach((line, li) => {
+          const chars = Array.from(line.text || '');
+          const n = chars.length;
+          if (!n) return;
+
+          // 1) Measure natural advance & compute per-letter scale
+          const advs = chars.map(ch => Math.max(2, measureCtx.measureText(ch).width + letterSp));
+          const scales = chars.map((ch, i) => {
+            const t = n === 1 ? 0.5 : i / (n - 1);
+            const u = t * 2 - 1;
+            const taperMul = clamp(1 + taper * (t - 0.35), 0.42, 1.75);
+            let pMul = 1;
+            if (preset === 'bulge') {
+              pMul = 1 + 0.44 * k * (1 - u * u) - 0.14 * k * u * u;
+            } else if (preset === 'impact') {
+              pMul = (i % 2 === 0 ? 1 + 0.20 * k : 1 - 0.08 * k) + 0.14 * k * (1 - u * u);
+            } else if (preset === 'jitter') {
+              const h = Math.sin(i * 4.3 + 1.2);
+              pMul = 1 + h * 0.14 * k;
+            } else if (preset === 'bounce') {
+              pMul = 1 + 0.12 * k * Math.cos(i * 1.55);
+            } else if (preset === 'cascadeDown' && i === 0) {
+              pMul = 1 + 0.12 * k;
+            } else if (preset === 'cascadeUp' && i === n - 1) {
+              pMul = 1 + 0.12 * k;
+            }
+            return clamp(taperMul * pMul, 0.38, 1.95);
+          });
+
+          // 2) Position sequentially with tight manga SFX kerning so scaled letters never collide
+          const kernFactor = preset === 'impact' ? (1 - 0.07 * k) : 0.97;
+          const xs = [];
+          let curX = 0;
+          for (let i = 0; i < n; i++) {
+            const wScaled = advs[i] * scales[i] * kernFactor;
+            xs.push(curX + wScaled / 2);
+            curX += wScaled;
+          }
+          const midX = curX / 2;
+          for (let i = 0; i < n; i++) xs[i] -= midX;
+
+          // 3) Compute vertical path y(i)
+          const ys = chars.map((_, i) => {
+            const t = n === 1 ? 0.5 : i / (n - 1);
+            const u = t * 2 - 1;
+            if (preset === 'cascadeDown') {
+              return baseFontSize * 1.22 * k * Math.pow(t, 1.65) + (i % 2 === 0 ? -1 : 1) * baseFontSize * 0.03 * k;
+            }
+            if (preset === 'cascadeUp') {
+              return -baseFontSize * 1.15 * k * Math.pow(t, 1.55) + (i % 2 === 0 ? 1 : -1) * baseFontSize * 0.03 * k;
+            }
+            if (preset === 'arcUp') {
+              return -baseFontSize * 1.05 * k * (1 - u * u);
+            }
+            if (preset === 'arcDown') {
+              return baseFontSize * 1.05 * k * (1 - u * u);
+            }
+            if (preset === 'jitter') {
+              return Math.sin(i * 2.75 + 0.6) * baseFontSize * 0.26 * k;
+            }
+            if (preset === 'bounce') {
+              return -Math.abs(Math.sin(i * 1.35 + 0.25)) * baseFontSize * 0.38 * k;
+            }
+            if (preset === 'impact') {
+              return (i % 2 === 0 ? -1 : 1) * baseFontSize * 0.13 * k - baseFontSize * 0.16 * k * (1 - u * u);
+            }
+            if (preset === 'waveEcho') {
+              return Math.sin(t * Math.PI * 1.85) * baseFontSize * 0.44 * k;
+            }
+            if (preset === 'bulge') {
+              return -baseFontSize * 0.22 * k * (1 - u * u);
+            }
+            return 0;
+          });
+
+          // Center vertically around 0 for this line
+          const minY = Math.min(...ys), maxY = Math.max(...ys);
+          const midY = (minY + maxY) / 2;
+          for (let i = 0; i < n; i++) ys[i] -= midY;
+
+          // 4) Compute per-letter rotation (tangent along curve or expressive SFX tilt)
+          const rots = chars.map((_, i) => {
+            const t = n === 1 ? 0.5 : i / (n - 1);
+            const u = t * 2 - 1;
+            if (preset === 'jitter') {
+              return Math.cos(i * 3.8 + 0.9) * 16 * k;
+            }
+            if (preset === 'bounce') {
+              return (i % 2 === 0 ? -1 : 1) * 11 * k;
+            }
+            if (preset === 'impact') {
+              return -6 * k + (i % 2 === 0 ? -7 : 6) * k;
+            }
+            if (preset === 'bulge') {
+              return followCurve ? (u * 9 * k) : 0;
+            }
+            if (!followCurve || n < 2) return 0;
+            const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+            const dx = xs[i1] - xs[i0];
+            const dy = ys[i1] - ys[i0];
+            const tangDeg = Math.abs(dx) > 0.01 ? (Math.atan2(dy, dx) * 180 / Math.PI) : 0;
+            const micro = (preset === 'cascadeDown' || preset === 'cascadeUp') ? ((i % 2 === 0 ? -1 : 1) * 2.2 * k) : 0;
+            return clamp(tangDeg + micro, -52, 52);
+          });
+
+          const lineAnchorX = Number.isFinite(line.x) ? line.x : (layout.bbox.x + layout.bbox.w / 2);
+          const lineAnchorY = Number.isFinite(line.baselineY)
+            ? (line.baselineY - baseFontSize * 0.34)
+            : (Number.isFinite(line.y) ? line.y : (layout.bbox.y + layout.bbox.h / 2));
+          for (let i = 0; i < n; i++) {
+            const sc = scales[i];
+            const fs = Math.max(6, baseFontSize * sc);
+            const gw = advs[i] * sc;
+            allGlyphs.push({
+              ch: chars[i],
+              x: lineAnchorX + xs[i],
+              y: lineAnchorY + ys[i],
+              rotDeg: rots[i],
+              scale: sc,
+              fontSize: fs,
+              w: gw,
+              h: fs * 1.18,
+              lineIndex: li
+            });
+          }
+        });
+        return allGlyphs;
+      }
+
+      function renderSfxLetterSprite(layer, oversample = 2) {
+        const s = layer.style, layout = layer.layout;
+        const fx = s.fx || makeDefaultFx();
+        const probe = document.createElement('canvas').getContext('2d');
+        const glyphs = computeSfxGlyphsForLayer(layer, probe);
+        if (!glyphs.length) return renderRawTextSprite(layer, oversample);
+
+        const totalStrokeW = (s.strokeEnabled ? (Number(s.strokeWidth) || 0) : 0) + (fx.stroke2Enabled ? (Number(fx.stroke2Width) || 0) : 0);
+        const pad = totalStrokeW * 2.5 + 24;
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const gl of glyphs) {
+          const halfDiag = Math.hypot(gl.w * 0.62, gl.h * 0.62);
+          minX = Math.min(minX, gl.x - halfDiag);
+          maxX = Math.max(maxX, gl.x + halfDiag);
+          minY = Math.min(minY, gl.y - halfDiag);
+          maxY = Math.max(maxY, gl.y + halfDiag);
+        }
+        if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+          return renderRawTextSprite(layer, oversample);
+        }
+        const srcW = Math.max(24, Math.ceil((maxX - minX) + pad * 2));
+        const srcH = Math.max(24, Math.ceil((maxY - minY) + pad * 2));
+        const c = document.createElement('canvas');
+        c.width = Math.round(srcW * oversample);
+        c.height = Math.round(srcH * oversample);
+        const g = c.getContext('2d');
+        g.scale(oversample, oversample);
+        const ox = -minX + pad;
+        const oy = -minY + pad;
+
+        const fillStyle = createTextFillStyle(g, s, pad, pad, Math.max(10, maxX - minX), Math.max(10, maxY - minY));
+        const patFill = createPatternOverlayFill(g, fx, pad + (maxX - minX) / 2, pad + (maxY - minY) / 2);
+
+        const s1On = !!s.strokeEnabled && (Number(s.strokeWidth) || 0) > 0;
+        const s1W = s1On ? Math.max(0.5, Number(s.strokeWidth) || 0) : 0;
+        const s2On = !!fx.stroke2Enabled && (Number(fx.stroke2Width) || 0) > 0;
+        const s2W = s2On ? Math.max(0.5, Number(fx.stroke2Width) || 0) : 0;
+
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineJoin = 'round';
+        g.miterLimit = 2;
+
+        const drawGlyphPass = (passFn) => {
+          for (const gl of glyphs) {
+            if (!gl.ch || gl.ch === ' ') continue;
+            g.save();
+            g.translate(gl.x + ox, gl.y + oy);
+            if (gl.rotDeg) g.rotate(gl.rotDeg * Math.PI / 180);
+            g.font = buildCanvasFont(s, gl.fontSize);
+            passFn(gl);
+            g.restore();
+          }
+        };
+
+        // Pass 1: Outer stroke 2
+        if (s2On) {
+          g.strokeStyle = fx.stroke2Color || '#14141d';
+          g.lineWidth = (s1On ? (s1W + s2W) : s2W) * 2;
+          drawGlyphPass((gl) => g.strokeText(gl.ch, 0, 0));
+        }
+        // Pass 2: Inner stroke 1
+        if (s1On) {
+          g.strokeStyle = s.strokeColor || '#ffffff';
+          g.lineWidth = s1W * 2;
+          drawGlyphPass((gl) => g.strokeText(gl.ch, 0, 0));
+        }
+        // Pass 3: Crisp vector fill (+ optional pattern overlay)
+        drawGlyphPass((gl) => {
+          g.fillStyle = fillStyle;
+          g.fillText(gl.ch, 0, 0);
+          if (patFill) {
+            g.save();
+            g.globalAlpha = clamp((Number(fx.patternOpacity) || 65) / 100, 0.05, 1);
+            if (fx.patternBlend && fx.patternBlend !== 'source-over') g.globalCompositeOperation = fx.patternBlend;
+            g.fillStyle = patFill;
+            g.fillText(gl.ch, 0, 0);
+            g.restore();
+          }
+        });
+
+        return { canvas: c, logicalW: srcW, logicalH: srcH, ox, oy, oversample };
+      }
+
       function renderRawTextSprite(layer, oversample = 2) {
         const s = layer.style, layout = layer.layout;
         const fx = s.fx || makeDefaultFx();
@@ -3108,7 +3471,7 @@
       }
 
       function applyWarpToSprite(sprite, warp) {
-        if (!warp || warp.type === 'none' || (Math.abs(warp.bend) < 0.5 && Math.abs(warp.distH) < 0.5 && Math.abs(warp.distV) < 0.5)) return sprite;
+        if (!warp || (Math.abs(warp.bend || 0) < 0.5 && Math.abs(warp.distH || 0) < 0.5 && Math.abs(warp.distV || 0) < 0.5) || (warp.type === 'none' && Math.abs(warp.distH || 0) < 0.5 && Math.abs(warp.distV || 0) < 0.5)) return sprite;
         const sw = sprite.canvas.width, sh = sprite.canvas.height;
         const srcImg = sprite.canvas.getContext('2d').getImageData(0, 0, sw, sh).data;
         const bend = (warp.bend || 0) / 100, distH = (warp.distH || 0) / 100, distV = (warp.distV || 0) / 100;
@@ -3250,16 +3613,18 @@
 
       function rebuildLayerRenderCache(layer) {
         if (!layer.layout) { layer.renderCache = null; return; }
-        const hasWarp = layer.style.warp && layer.style.warp.type && layer.style.warp.type !== 'none';
+        const hasSfx = hasActiveSfxLayout(layer.style);
+        const hasWarp = !!(layer.style.warp && ((layer.style.warp.type && layer.style.warp.type !== 'none') || Math.abs(layer.style.warp.distH || 0) >= 0.5 || Math.abs(layer.style.warp.distV || 0) >= 0.5));
         const hasMotion = !!(layer.style.fx && layer.style.fx.motionEnabled && (Number(layer.style.fx.motionDist) || 0) > 0);
         const isPersp = !!(layer.perspectiveEnabled && Array.isArray(layer.quad) && layer.quad.length === 4);
-        const useVectorAffine = isPersp && !hasWarp && !hasMotion && isQuadAffineParallelogram(layer.quad);
+        const useVectorAffine = isPersp && !hasSfx && !hasWarp && !hasMotion && isQuadAffineParallelogram(layer.quad);
         if (useVectorAffine) {
           layer.renderCache = { sprite: null, persp: null, vectorAffine: true };
           return;
         }
         const oversample = isPersp ? 4 : 2;
-        let processed = applyWarpToSprite(renderRawTextSprite(layer, oversample), layer.style.warp);
+        const baseSprite = hasSfx ? renderSfxLetterSprite(layer, oversample) : renderRawTextSprite(layer, oversample);
+        let processed = applyWarpToSprite(baseSprite, layer.style.warp);
         if (hasMotion) {
           processed = applyMotionBlurToSprite(processed, layer.style.fx);
         }
@@ -4030,9 +4395,20 @@
         targetCtx.restore();
       }
 
-      function drawLayerOnContext(targetCtx, layer) {
-        if (!layer.visible) return;
-        if (targetCtx === ctx && state.editingLayerId === layer.id && !state.inlineLivePreview) return;
+      function cloneMaskStrokes(strokes) {
+        if (!Array.isArray(strokes) || !strokes.length) return [];
+        return strokes.map(st => ({
+          mode: st && st.mode === 'restore' ? 'restore' : 'erase',
+          size: clamp(Number(st && st.size) || 24, 2, 300),
+          hardness: clamp(st && st.hardness != null ? Number(st.hardness) : 85, 0, 100),
+          points: Array.isArray(st && st.points) ? st.points.map(p => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : []
+        })).filter(st => st.points.length > 0);
+      }
+
+      let _maskLayerCanvas = null;
+      let _maskAlphaCanvas = null;
+
+      function drawLayerContentUnmasked(targetCtx, layer) {
         if (isWatermarkLayer(layer)) { drawWatermarkLayerOnContext(targetCtx, layer); return; }
         if (!layer.layout) return;
         if (!layer.renderCache) rebuildLayerRenderCache(layer);
@@ -4086,6 +4462,94 @@
         targetCtx.translate(-cx, -cy);
 
         drawSpriteWithFx(targetCtx, () => targetCtx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.logicalW, sp.logicalH), fx);
+        targetCtx.restore();
+      }
+
+      function drawLayerOnContext(targetCtx, layer) {
+        if (!layer.visible) return;
+        if (targetCtx === ctx && state.editingLayerId === layer.id && !state.inlineLivePreview) return;
+        const strokes = Array.isArray(layer.maskStrokes) ? layer.maskStrokes : null;
+        if (!strokes || strokes.length === 0) {
+          drawLayerContentUnmasked(targetCtx, layer);
+          return;
+        }
+        const b = getLayerVisualBounds(layer);
+        const pad = Math.max(120, Math.round(Math.max(b.w || 100, b.h || 60) * 0.55));
+        const bx = Math.floor(b.x - pad);
+        const by = Math.floor(b.y - pad);
+        const bw = Math.max(1, Math.ceil((b.w || 100) + pad * 2));
+        const bh = Math.max(1, Math.ceil((b.h || 60) + pad * 2));
+        const maxDim = 4096;
+        const scale = Math.min(1, maxDim / Math.max(bw, bh));
+        const cw = Math.max(1, Math.round(bw * scale));
+        const ch = Math.max(1, Math.round(bh * scale));
+
+        if (!_maskLayerCanvas) _maskLayerCanvas = document.createElement('canvas');
+        if (!_maskAlphaCanvas) _maskAlphaCanvas = document.createElement('canvas');
+        if (_maskLayerCanvas.width !== cw || _maskLayerCanvas.height !== ch) {
+          _maskLayerCanvas.width = cw;
+          _maskLayerCanvas.height = ch;
+        }
+        if (_maskAlphaCanvas.width !== cw || _maskAlphaCanvas.height !== ch) {
+          _maskAlphaCanvas.width = cw;
+          _maskAlphaCanvas.height = ch;
+        }
+
+        const lCtx = _maskLayerCanvas.getContext('2d');
+        lCtx.save();
+        lCtx.setTransform(1, 0, 0, 1, 0, 0);
+        lCtx.clearRect(0, 0, cw, ch);
+        lCtx.scale(scale, scale);
+        lCtx.translate(-bx, -by);
+        drawLayerContentUnmasked(lCtx, layer);
+        lCtx.restore();
+
+        const mCtx = _maskAlphaCanvas.getContext('2d');
+        const ox = layer.offsetX || 0, oy = layer.offsetY || 0;
+        mCtx.save();
+        mCtx.setTransform(1, 0, 0, 1, 0, 0);
+        mCtx.globalCompositeOperation = 'source-over';
+        mCtx.filter = 'none';
+        mCtx.fillStyle = '#ffffff';
+        mCtx.fillRect(0, 0, cw, ch);
+        mCtx.scale(scale, scale);
+        mCtx.translate(ox - bx, oy - by);
+        mCtx.lineCap = 'round';
+        mCtx.lineJoin = 'round';
+        mCtx.strokeStyle = '#ffffff';
+        mCtx.fillStyle = '#ffffff';
+
+        for (const st of strokes) {
+          if (!st || !Array.isArray(st.points) || !st.points.length) continue;
+          const sz = Math.max(2, Number(st.size) || 24);
+          const hard = clamp(st.hardness != null ? Number(st.hardness) : 85, 0, 100);
+          const blurPx = hard < 95 ? Math.max(0, ((100 - hard) / 100) * sz * 0.24 * scale) : 0;
+          mCtx.globalCompositeOperation = st.mode === 'restore' ? 'source-over' : 'destination-out';
+          mCtx.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
+          mCtx.lineWidth = sz;
+          if (st.points.length === 1) {
+            mCtx.beginPath();
+            mCtx.arc(st.points[0].x, st.points[0].y, sz / 2, 0, Math.PI * 2);
+            mCtx.fill();
+          } else {
+            mCtx.beginPath();
+            mCtx.moveTo(st.points[0].x, st.points[0].y);
+            for (let i = 1; i < st.points.length; i++) {
+              mCtx.lineTo(st.points[i].x, st.points[i].y);
+            }
+            mCtx.stroke();
+          }
+        }
+        mCtx.restore();
+
+        lCtx.save();
+        lCtx.setTransform(1, 0, 0, 1, 0, 0);
+        lCtx.globalCompositeOperation = 'destination-in';
+        lCtx.drawImage(_maskAlphaCanvas, 0, 0);
+        lCtx.restore();
+
+        targetCtx.save();
+        targetCtx.drawImage(_maskLayerCanvas, bx, by, bw, bh);
         targetCtx.restore();
       }
 
@@ -4145,6 +4609,7 @@
         }
         if ($('emptyCanvasOverlay')) $('emptyCanvasOverlay').classList.remove('visible');
         ctx.save();
+        try {
         ctx.translate(state.panX, state.panY);
         ctx.scale(state.zoom, state.zoom);
 
@@ -4322,7 +4787,26 @@
           ctx.fillRect(d.x, d.y, d.w, d.h); ctx.strokeRect(d.x, d.y, d.w, d.h);
           ctx.restore();
         }
-        ctx.restore();
+        if (state.activeTool === 'mask' && state.maskHoverPt) {
+          const hp = state.maskHoverPt;
+          const r = Math.max(2, (state.maskBrushSize || 28) / 2);
+          const effRestore = state.maskAltPressed ? (state.maskBrushMode === 'erase') : (state.maskBrushMode === 'restore');
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(hp.x, hp.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = effRestore ? 'rgba(52, 211, 153, 0.12)' : 'rgba(255, 92, 138, 0.12)';
+          ctx.fill();
+          ctx.lineWidth = 2.2 / state.zoom;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.stroke();
+          ctx.lineWidth = 1.2 / state.zoom;
+          ctx.strokeStyle = effRestore ? '#10b981' : '#f43f5e';
+          ctx.stroke();
+          ctx.restore();
+        }
+        } finally {
+          ctx.restore();
+        }
         updateStageScrollbars();
       }
 
@@ -4340,6 +4824,7 @@
           w: ocrBox ? ocrBox.w : 200, h: ocrBox ? ocrBox.h : 90,
           offsetX: 0, offsetY: 0, visible: true, locked: false,
           perspectiveEnabled: chosenMode === 'perspective', quad: null,
+          maskStrokes: [],
           transform: makeDefaultTransform({ rotation: rotation || 0 }),
           style: baseStyle, geometry: null, layout: null, renderCache: null
         };

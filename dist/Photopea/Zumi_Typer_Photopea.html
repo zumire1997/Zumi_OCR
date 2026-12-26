@@ -374,7 +374,31 @@
         </div>
       </div>
 
-
+      <!-- CONTEXT: MASK / ERASER TOOL (E) — non-destructive text layer mask -->
+      <div class="opts-context-group" id="optsGroupMask">
+        <div class="opt-seg">
+          <div class="seg-group">
+            <button class="btn active" id="btnMaskModeErase" title="Ocultar / borrar partes del texto (X alterna · Alt restaura)">Borrar</button>
+            <button class="btn" id="btnMaskModeRestore" title="Restaurar partes borradas del texto (X alterna)">Restaurar</button>
+          </div>
+        </div>
+        <div class="opt-seg">
+          <span class="opt-label">Pincel</span>
+          <input type="range" id="rngMaskSize" min="4" max="160" value="28" style="width: 78px;" title="Tamaño del pincel ([ / ])">
+          <span id="lblMaskSize" style="font-size:11px; color:var(--text-secondary); min-width:34px; font-variant-numeric:tabular-nums;">28px</span>
+        </div>
+        <div class="opt-seg">
+          <span class="opt-label">Dureza</span>
+          <input type="range" id="rngMaskHardness" min="0" max="100" value="85" style="width: 62px;" title="Dureza del borde de la máscara">
+          <span id="lblMaskHardness" style="font-size:11px; color:var(--text-secondary); min-width:32px; font-variant-numeric:tabular-nums;">85%</span>
+        </div>
+        <div class="opt-seg">
+          <button class="btn" id="btnMaskClear" title="Restaurar completamente el texto (eliminar máscara de esta capa)">Limpiar máscara</button>
+        </div>
+        <div class="opt-seg">
+          <span id="lblMaskTarget" style="font-size:11px; color:var(--text-muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Selecciona una capa para enmascarar</span>
+        </div>
+      </div>
     </div>
 
     <!-- FX POPOVER (Degradado + Motivo + Sombra + Resplandor + Guardados .ASL) -->
@@ -665,6 +689,9 @@
         <button class="tool-rail-btn active" id="toolText" data-tool="text" data-tip="Herramienta Texto en globo (T)">
           <i data-lucide="message-square-text" width="15" height="15"></i>
         </button>
+        <button class="tool-rail-btn" id="toolMask" data-tool="mask" data-tip="Borrador / Máscara de texto (E · Alt restaura · [ ] tamaño)">
+          <i data-lucide="eraser" width="15" height="15"></i>
+        </button>
         <button class="tool-rail-btn" id="toolHand" data-tool="hand" data-tip="Mano / Desplazar lienzo (H / Espacio)">
           <i data-lucide="hand" width="15" height="15"></i>
         </button>
@@ -749,12 +776,13 @@
               <i data-lucide="chevron-right" width="12" height="12" class="disclosure-caret"></i>
               <span>Forma de texto</span>
             </span>
-            <span id="lblShaperActive" style="font-size:10px;color:var(--text-dim);">Equilibrado</span>
+            <span id="lblShaperActive" style="font-size:10px;color:var(--text-dim);">Rombo</span>
           </button>
           <div class="disclosure-body" id="shaperBody">
-            <div class="shaper-row">
+            <div class="shaper-row" style="grid-template-columns:repeat(2,1fr);">
+              <button class="shaper-btn active" data-shape="diamond" title="Forma de rombo/diamante automática (o pirámide si es corto)">Rombo</button>
+              <button class="shaper-btn" data-shape="balanced">Equilibrado</button>
               <button class="shaper-btn" data-shape="narrow">Estrecho</button>
-              <button class="shaper-btn active" data-shape="balanced">Equilibrado</button>
               <button class="shaper-btn" data-shape="wide">Ancho</button>
             </div>
           </div>
@@ -1018,9 +1046,36 @@
 
             <div class="prop-section">
               <div class="prop-section-title">
-                <span>Deformar texto (Warp)</span>
+                <span>Onomatopeyas / SFX (letra a letra)</span>
                 <button class="btn btn-ghost btn-xs" id="btnResetWarp">Reset</button>
               </div>
+              <div class="sfx-warp-presets" id="sfxWarpPresets" title="Estilos vectoriales letra por letra para onomatopeyas (sin distorsionar ni borrar nitidez)">
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="none">Normal</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="cascadeDown">Caída ↘</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="cascadeUp">Subida ↗</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="arcUp">Arco ↑</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="arcDown">Arco ↓</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="jitter">Temblor</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="bounce">Rebote</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="impact">Impacto</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="waveEcho">Onda / Eco</button>
+                <button class="sfx-preset-btn" type="button" data-sfx-preset="bulge">Abombado</button>
+              </div>
+              <div class="prop-grid">
+                <div class="prop-field">
+                  <label for="rngSfxIntensity"><span>Intensidad</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpSfxIntensity" min="0" max="100" step="1" value="10"><span class="slider-num-unit">%</span></span></label>
+                  <input type="range" id="rngSfxIntensity" min="0" max="100" value="10" title="Fuerza de curva, rebote o temblor">
+                </div>
+                <div class="prop-field">
+                  <label for="rngSfxTaper"><span>Escala final</span><span class="slider-num-wrap"><input type="number" class="slider-num-input" id="inpSfxTaper" min="-65" max="65" step="1" value="0"><span class="slider-num-unit">%</span></span></label>
+                  <input type="range" id="rngSfxTaper" min="-65" max="65" value="0" title="Negativo achica al final (fuga/caída); positivo agranda">
+                </div>
+              </div>
+              <div class="prop-row" style="gap:5px; margin-top:4px; margin-bottom:8px;">
+                <button class="btn btn-xs active" id="btnSfxFollowCurve" type="button" style="flex:1;" title="Girar cada letra siguiendo la dirección de la curva">Girar letras: Sí</button>
+                <button class="btn btn-xs" id="btnSeparateSfxLetters" type="button" style="flex:1;" title="Convierte cada letra en su propia capa editable para moverla o rotarla a mano (como TypeR)">Separar letras</button>
+              </div>
+              <div style="font-size:10px; color:var(--text-muted); margin-bottom:4px; font-weight:600; letter-spacing:0.03em;">Deformación clásica (Warp)</div>
               <select id="selWarpType">
                 <option value="none">Sin deformación</option>
                 <option value="arc">Arco</option>
