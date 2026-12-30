@@ -255,30 +255,57 @@
           ].find(v => typeof v === 'string' && v.trim().length > 0);
           if (!pickText) continue; // Skip truly empty boxes (e.g. blank gemido boxes)
           const rawTxt = String(pickText).replace(/^\uFEFF?_{4,}\s*/, '').trim();
-          const codeHint = String(entry.prefix || entry.profile || legacyAlias[entry.sign] || entry.sign || '').trim();
+          const rawSign = (entry.sign !== undefined && entry.sign !== null) ? String(entry.sign).trim() : '';
+          const explicitCode = String(entry.prefix || entry.profile || rawSign || '').trim();
 
-          // If JSON already supplies `entry.prefix`, do NOT run prefix-chopping on rawTxt!
-          const parsedLine = codeHint ? { text: rawTxt, matchedStyleId: null, matchedPrefix: '' } : parseLineWithPrefix(rawTxt);
-          const up = codeHint.replace(/[:：]$/, '').toUpperCase();
-          let matchedPrefix = parsedLine.matchedPrefix || up || '';
-          let matchedStyleId = null;
-          if (up) {
-            const byPref = findStyleByPrefixCode(up);
-            matchedStyleId = byPref ? byPref.id : null;
+          // If JSON already supplies prefix/profile/sign, do NOT run prefix-chopping on rawTxt!
+          const parsedLine = explicitCode ? { text: rawTxt, matchedStyleId: null, matchedPrefix: '' } : parseLineWithPrefix(rawTxt);
+          const rawUp = explicitCode.replace(/[:：]$/, '').toUpperCase();
+          const canUseLegacyAlias = !entry.prefix && !entry.profile && rawSign && legacyAlias[rawSign.toLowerCase()];
+          const aliasUp = canUseLegacyAlias ? String(legacyAlias[rawSign.toLowerCase()]).toUpperCase() : '';
+
+          // Priority: 1) exact raw prefix in ACTIVE folder (e.g. Atelier '1' -> Dialogo, 'd' -> Sistemas),
+          // 2) legacy alias in ACTIVE folder (e.g. Zumi Scan '1' -> 'D'),
+          // 3) exact raw prefix globally, 4) legacy alias globally.
+          let matchedStyle = null;
+          let matchedViaAlias = false;
+          if (rawUp) {
+            matchedStyle = findStyleByPrefixCode(rawUp, true);
+            if (!matchedStyle && aliasUp) {
+              matchedStyle = findStyleByPrefixCode(aliasUp, true);
+              if (matchedStyle) matchedViaAlias = true;
+            }
+            if (!matchedStyle) {
+              matchedStyle = findStyleByPrefixCode(rawUp, false);
+            }
+            if (!matchedStyle && aliasUp) {
+              matchedStyle = findStyleByPrefixCode(aliasUp, false);
+              if (matchedStyle) matchedViaAlias = true;
+            }
           }
+          let matchedPrefix = parsedLine.matchedPrefix || rawUp || '';
+          let matchedStyleId = matchedStyle ? matchedStyle.id : null;
           if (!matchedStyleId && parsedLine.matchedStyleId) {
             matchedStyleId = parsedLine.matchedStyleId;
+            matchedStyle = state.styles.find(st => st.id === matchedStyleId) || null;
           }
           if (!matchedStyleId && (entry.styleId || entry.style)) {
             const rawId = entry.styleId || entry.style;
             const foundById = state.styles.find(st => st.id === rawId);
-            matchedStyleId = foundById ? foundById.id : null;
+            if (foundById) {
+              matchedStyle = foundById;
+              matchedStyleId = foundById.id;
+            }
           }
-          if (!matchedStyleId && !up) {
+          if (!matchedStyleId && !rawUp) {
             const defDialog = getDefaultDialogStyleInActiveFolder();
-            if (defDialog) matchedStyleId = defDialog.id;
+            if (defDialog) {
+              matchedStyle = defDialog;
+              matchedStyleId = defDialog.id;
+            }
           }
-          const inferredMode = entry.mode || (up ? prefixToDefaultMode[up] : null) || null;
+          const modeCode = matchedViaAlias ? aliasUp : rawUp;
+          const inferredMode = entry.mode || (matchedStyle && matchedStyle.mode) || (modeCode ? prefixToDefaultMode[modeCode] : null) || null;
           out.push({
             x: Math.round(x), y: Math.round(y), w: Math.max(24, Math.round(w)), h: Math.max(20, Math.round(h)),
             rawText: rawTxt, text: parsedLine.text,

@@ -378,13 +378,26 @@
           || null;
       }
 
+      const LEGACY_OCR_SIGN_ALIAS = { '1': 'D', '2': 'P', '3': 'N', '6': 'O', 'B': 'D' };
+
       function resolveStyleForScriptLine(item) {
         if (!item || item.type !== 'line') return null;
         const activeFolderId = state.activeStyleFolderId || (typeof getSelectedStyleFolder === 'function' ? getSelectedStyleFolder()?.id : '') || '';
-        const pref = String(item.prefix || '').trim();
+        const pref = String(item.prefix || '').trim().replace(/[:：]$/, '').toUpperCase();
         if (pref) {
-          const byPref = findStyleByPrefixCode(pref);
-          if (byPref) return byPref;
+          const byPrefActive = findStyleByPrefixCode(pref, true);
+          if (byPrefActive) return byPrefActive;
+          const alias = LEGACY_OCR_SIGN_ALIAS[pref];
+          if (alias) {
+            const byAliasActive = findStyleByPrefixCode(alias, true);
+            if (byAliasActive) return byAliasActive;
+          }
+          const byPrefAny = findStyleByPrefixCode(pref, false);
+          if (byPrefAny) return byPrefAny;
+          if (alias) {
+            const byAliasAny = findStyleByPrefixCode(alias, false);
+            if (byAliasAny) return byAliasAny;
+          }
         }
         if (item.styleId) {
           const exact = state.styles.find(s => s.id === item.styleId);

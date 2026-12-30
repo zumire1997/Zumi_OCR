@@ -426,7 +426,8 @@
           $('lblActiveLineIdx').textContent = `Línea ${dlgPos} / ${dialogueLines.length}`;
           $('lblActiveLinePreview').textContent = cur.text || '(vacía)';
           const stObj = resolveStyleForScriptLine(cur) || state.styles.find(x => x.id === (cur.styleId || state.activeStyleId));
-          $('lblActiveStyleBadge').textContent = `Estilo: ${stObj ? stObj.name : 'Actual'}${cur.prefix ? ' (' + cur.prefix + ')' : ''}`;
+          const displayPref = (stObj && (stObj.prefix || (Array.isArray(stObj.prefixes) && stObj.prefixes[0]))) || cur.prefix || '';
+          $('lblActiveStyleBadge').textContent = `Estilo: ${stObj ? stObj.name : 'Actual'}${displayPref ? ' (' + displayPref + ')' : ''}`;
           $('lblActiveCoordBadge').textContent = cur.ocrBox ? `OCR: ${cur.ocrBox.x},${cur.ocrBox.y}` : `Pág ${(cur.pageIndex ?? 0) + 1}`;
         } else {
           $('lblActiveLineIdx').textContent = `${dialogueLines.length} líneas`;
