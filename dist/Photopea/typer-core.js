@@ -355,12 +355,13 @@
         return list.some(p => String(p || '').trim().replace(/[:：]$/, '').toUpperCase() === target);
       }
 
-      function findStyleByPrefixCode(code) {
+      function findStyleByPrefixCode(code, activeFolderOnly = false) {
         if (!code || !state.styles.length) return null;
         const folderId = state.activeStyleFolderId || (typeof getSelectedStyleFolder === 'function' ? getSelectedStyleFolder()?.id : '') || '';
         if (folderId) {
           const inActive = state.styles.find(st => st.folderId === folderId && styleMatchesCode(st, code));
           if (inActive) return inActive;
+          if (activeFolderOnly) return null;
         }
         return state.styles.find(st => styleMatchesCode(st, code)) || null;
       }
@@ -370,9 +371,10 @@
         if (!folderId) return null;
         const folderStyles = state.styles.filter(st => st.folderId === folderId);
         if (!folderStyles.length) return null;
-        return folderStyles.find(st => styleMatchesCode(st, 'D'))
+        return folderStyles.find(st => /di[aá]logo|dialog/i.test(st.name || ''))
+          || folderStyles.find(st => styleMatchesCode(st, '1'))
+          || folderStyles.find(st => styleMatchesCode(st, 'D'))
           || folderStyles.find(st => !st.prefix && (!Array.isArray(st.prefixes) || !st.prefixes.length))
-          || folderStyles.find(st => /di[aá]logo/i.test(st.name || ''))
           || null;
       }
 
@@ -405,6 +407,15 @@
         let changed = 0;
         for (const item of state.scriptLines) {
           if (!item || item.type !== 'line') continue;
+          // If line has rawText with a prefix from the newly selected folder, re-parse it cleanly
+          if (item.rawText && !item.prefix) {
+            const reparsed = parseLineWithPrefix(item.rawText);
+            if (reparsed && reparsed.type === 'line' && reparsed.matchedPrefix) {
+              item.prefix = reparsed.matchedPrefix;
+              item.text = reparsed.text;
+              if (reparsed.matchedStyleId) item.styleId = reparsed.matchedStyleId;
+            }
+          }
           const resolved = resolveStyleForScriptLine(item);
           const nextId = resolved ? resolved.id : null;
           if (item.styleId !== nextId) {
@@ -949,20 +960,35 @@
       // ============================================================
       function parseLineWithPrefix(rawText) {
         const trimmed = (rawText || '').trim();
-        // Match explicit page break tag: Page 1, Página 2, Pág 3, === Page 2 ===
+        // 1) Explicit page break tag: Page 1, Página 2, Pág 3, === Page 2 ===
         const pageMatch = trimmed.match(/^(?:===\s*)?(?:page|página|pagina|pág|pag)\s*#?\s*(\d+)(?:\s*===)?$/i);
         if (pageMatch) {
-          return { type: 'page', pageNumber: parseInt(pageMatch[1], 10), rawText: trimmed, text: trimmed };
+          return { type: 'page', pageNumber: parseInt(pageMatch[1], 10), pageFilename: null, rawText: trimmed, text: trimmed };
         }
-        // Match translator note: ## ... or // ...
+        // 1b) Filename/delimiter page break: === 001.jpg ===, === 1 - hash.png ===, === 02 ===, or bare 001.jpg
+        const eqFileMatch = trimmed.match(/^={2,}\s*(.+?)\s*={2,}$/);
+        const bareImgMatch = trimmed.match(/^[^\s/\\:*?"<>|]+\.(?:jpe?g|png|webp|bmp|gif)$/i);
+        if (eqFileMatch || bareImgMatch) {
+          const inner = (eqFileMatch ? eqFileMatch[1] : bareImgMatch[0]).trim();
+          const numLead = inner.match(/^0*(\d+)(?:\D|$)/);
+          const numAny = inner.match(/(\d+)/);
+          const pageNum = numLead ? parseInt(numLead[1], 10) : (numAny ? parseInt(numAny[1], 10) : 1);
+          return {
+            type: 'page',
+            pageNumber: Math.max(1, pageNum),
+            pageFilename: inner,
+            rawText: trimmed,
+            text: trimmed
+          };
+        }
+        // 2) Match translator note: ## ... or // ...
         if (trimmed.startsWith('##') || trimmed.startsWith('//')) {
           return { type: 'note', rawText: trimmed, text: trimmed };
         }
-        // Check custom prefixes ONLY when followed by an explicit separator (e.g. "G: texto", "SFX: ¡PUM!", "[S] texto")
-        // Never chop a bare single letter off normal Spanish words like "Texto 1" or "Señor,"!
+        // 3) Explicit-delimiter prefixes: "[1] texto", "1: texto", "G: texto", "SFX: ¡PUM!"
         const delimMatch = trimmed.match(/^(?:\[([A-Za-z0-9_]{1,6})\]|([A-Za-z0-9_]{1,6})\s*[:：])\s*(.+)$/);
         if (delimMatch) {
-          const code = (delimMatch[1] || delimMatch[2] || '').trim().toUpperCase();
+          const code = (delimMatch[1] || delimMatch[2] || '').trim();
           const clean = (delimMatch[3] || '').trim();
           const matchedStyle = findStyleByPrefixCode(code);
           if (matchedStyle) {
@@ -971,8 +997,34 @@
               rawText: trimmed,
               text: clean || trimmed,
               matchedStyleId: matchedStyle.id,
-              matchedPrefix: matchedStyle.prefix.trim()
+              matchedPrefix: (matchedStyle.prefix || code).trim()
             };
+          }
+        }
+        // 4) TyperTools space-separated prefixes (ONLY against active folder so scans like Zumi Scan & Atelier never cross-contaminate!)
+        const spaceMatch = trimmed.match(/^([A-Za-z0-9_]{1,6})\s+(.+)$/);
+        if (spaceMatch) {
+          const rawCode = spaceMatch[1].trim();
+          const clean = (spaceMatch[2] || '').trim();
+          const matchedStyle = findStyleByPrefixCode(rawCode, true);
+          if (matchedStyle && clean) {
+            const isNumeric = /^\d+$/.test(rawCode);
+            const prefList = [matchedStyle.prefix, ...(Array.isArray(matchedStyle.prefixes) ? matchedStyle.prefixes : [])]
+              .map(p => String(p || '').trim().replace(/[:：]$/, ''))
+              .filter(Boolean);
+            const exactCaseMatch = prefList.includes(rawCode);
+            const startsWithCapOrPunct = /^[A-ZÁÉÍÓÚÑ¿¡"'(\-—…\[]/.test(clean);
+            // Digits always match; multi-char or exact-case lowercase (like "a Hola", "d Sistema") match;
+            // single uppercase letter matches only when followed by uppercase/punctuation (never chops "A veces..." or "Y luego...")
+            if (isNumeric || rawCode.length >= 2 || (exactCaseMatch && rawCode === rawCode.toLowerCase()) || startsWithCapOrPunct) {
+              return {
+                type: 'line',
+                rawText: trimmed,
+                text: clean,
+                matchedStyleId: matchedStyle.id,
+                matchedPrefix: (matchedStyle.prefix || rawCode).trim()
+              };
+            }
           }
         }
         return { type: 'line', rawText: trimmed, text: trimmed, matchedStyleId: null, matchedPrefix: '' };
@@ -4025,12 +4077,13 @@
 
         // Vertical scrollbar
         const rangeY = b.maxY - b.minY;
-        const needsV = b.scaledH > b.viewH - 24 && rangeY > 4;
+        const needsV = !!(state.bgCanvas && state.pages.length > 0 && b.scaledH > b.viewH - 24 && rangeY > 4);
         trackV.style.display = needsV ? 'block' : 'none';
+        trackV.classList.toggle('visible', needsV);
         if (needsV) {
           const trackLen = trackV.clientHeight || 200;
           const frac = clamp(b.viewH / (b.scaledH + b.viewH * 0.4), 0.12, 0.92);
-          const thumbHpx = Math.max(30, Math.round(trackLen * frac));
+          const thumbHpx = Math.max(36, Math.round(trackLen * frac));
           const progress = clamp((b.maxY - state.panY) / rangeY, 0, 1);
           thumbV.style.height = thumbHpx + 'px';
           thumbV.style.top = Math.round(progress * (trackLen - thumbHpx)) + 'px';
@@ -4038,12 +4091,13 @@
 
         // Horizontal scrollbar
         const rangeX = b.maxX - b.minX;
-        const needsH = b.scaledW > b.viewW - 24 && rangeX > 4;
+        const needsH = !!(state.bgCanvas && state.pages.length > 0 && b.scaledW > b.viewW - 24 && rangeX > 4);
         trackH.style.display = needsH ? 'block' : 'none';
+        trackH.classList.toggle('visible', needsH);
         if (needsH) {
           const trackLen = trackH.clientWidth || 200;
           const frac = clamp(b.viewW / (b.scaledW + b.viewW * 0.4), 0.12, 0.92);
-          const thumbWpx = Math.max(30, Math.round(trackLen * frac));
+          const thumbWpx = Math.max(36, Math.round(trackLen * frac));
           const progress = clamp((b.maxX - state.panX) / rangeX, 0, 1);
           thumbH.style.width = thumbWpx + 'px';
           thumbH.style.left = Math.round(progress * (trackLen - thumbWpx)) + 'px';

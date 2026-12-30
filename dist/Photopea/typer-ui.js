@@ -551,10 +551,14 @@
           const cleanRaw = rawLine.replace(/\s*\\n\s*/g, '\n');
           const p = parseLineWithPrefix(cleanRaw);
           if (p.type === 'page') {
-            curPageIdx = Math.max(0, p.pageNumber - 1);
+            const matchedIdx = (p.pageFilename && typeof matchLoadedPageIndexForFilename === 'function')
+              ? matchLoadedPageIndexForFilename(p.pageFilename, Math.max(0, p.pageNumber - 1))
+              : Math.max(0, p.pageNumber - 1);
+            curPageIdx = matchedIdx >= 0 ? matchedIdx : Math.max(0, p.pageNumber - 1);
             return {
               id: (prevItem && prevItem.type === 'page') ? prevItem.id : uid('line'),
               type: 'page', pageNumber: p.pageNumber, pageIndex: curPageIdx,
+              pageFilename: p.pageFilename || null,
               text: p.text, rawText: rawLine, ocrBox: null
             };
           }
@@ -614,8 +618,11 @@
           const cleanRaw = rawLine.replace(/\s*\\n\s*/g, '\n');
           const p = parseLineWithPrefix(cleanRaw);
           if (p.type === 'page') {
-            curPageIdx = Math.max(0, p.pageNumber - 1);
-            created.push({ id: uid('line'), type: 'page', pageNumber: p.pageNumber, pageIndex: curPageIdx, text: p.text, rawText: cleanRaw, ocrBox: null });
+            const matchedIdx = (p.pageFilename && typeof matchLoadedPageIndexForFilename === 'function')
+              ? matchLoadedPageIndexForFilename(p.pageFilename, Math.max(0, p.pageNumber - 1))
+              : Math.max(0, p.pageNumber - 1);
+            curPageIdx = matchedIdx >= 0 ? matchedIdx : Math.max(0, p.pageNumber - 1);
+            created.push({ id: uid('line'), type: 'page', pageNumber: p.pageNumber, pageIndex: curPageIdx, pageFilename: p.pageFilename || null, text: p.text, rawText: cleanRaw, ocrBox: null });
           } else if (p.type === 'note') {
             created.push({ id: uid('line'), type: 'note', pageIndex: curPageIdx, text: p.text, rawText: cleanRaw, ocrBox: null });
           } else {
@@ -5069,8 +5076,9 @@
                 return cloneStyle({
                   ...BASE_TOOL_STYLE,
                   id: uid('imp'), folderId,
-                  name: rawSt.name || `Estilo ${fallbackIdx}`,
+                  name: String(rawSt.name || `Estilo ${fallbackIdx}`).trim(),
                   prefix: prefs[0] || '', prefixes: prefs,
+                  dot: rawSt.prefixColor || rgbObjToHex(ts.color) || '#a882ff',
                   fontFamily: fName, fontSize: sz,
                   bold: /bold|black|heavy|semibold/i.test(variant) || !!ts.syntheticBold,
                   italic: /italic|oblique/i.test(variant) || !!ts.syntheticItalic,
@@ -5114,23 +5122,66 @@
               parsed.exportedStyles.forEach(rawSt => {
                 state.styles.push(mapImportedStyle(rawSt, fid, ++count));
               });
-            // Case C: Flat array or { styles / presets } (Toonaris / Zumi Scan / Zumi Typer v3)
+            // Case C: Flat array or { folders, styles / presets } (TyperTools / Toonaris / Zumi Scan / Zumi Typer v3)
             } else {
+              const importedFolderIdMap = new Map();
+              const newlyCreatedFolderIds = [];
               if (Array.isArray(parsed.folders)) {
-                parsed.folders.forEach(fl => { if (!state.styleFolders.some(x => x.id === fl.id)) state.styleFolders.push({ ...fl }); });
+                parsed.folders.forEach(fl => {
+                  if (!fl || typeof fl !== 'object') return;
+                  const cleanName = String(fl.name || defaultFolderName).trim() || defaultFolderName;
+                  const existing = state.styleFolders.find(x => (fl.id && x.id === fl.id) || x.name.toLowerCase() === cleanName.toLowerCase());
+                  if (existing) {
+                    if (fl.id) importedFolderIdMap.set(String(fl.id), existing.id);
+                    importedFolderIdMap.set(cleanName.toLowerCase(), existing.id);
+                  } else {
+                    const newId = fl.id ? String(fl.id) : uid('fld');
+                    state.styleFolders.push({ id: newId, name: cleanName, collapsed: false });
+                    newlyCreatedFolderIds.push(newId);
+                    if (fl.id) importedFolderIdMap.set(String(fl.id), newId);
+                    importedFolderIdMap.set(cleanName.toLowerCase(), newId);
+                  }
+                });
               }
               const list = Array.isArray(parsed) ? parsed : (parsed.styles || parsed.presets || []);
-              const targetFolder = ensureFolder(defaultFolderName);
+              let fallbackFolderId = null;
+              const getFallbackFolder = () => {
+                if (!fallbackFolderId) {
+                  fallbackFolderId = ensureFolder(defaultFolderName);
+                  newlyCreatedFolderIds.push(fallbackFolderId);
+                }
+                return fallbackFolderId;
+              };
               list.forEach(rawSt => {
-                const fid = rawSt.folderId && state.styleFolders.some(x => x.id === rawSt.folderId)
-                  ? rawSt.folderId
-                  : (rawSt.folder ? ensureFolder(String(rawSt.folder)) : targetFolder);
+                const rawFid = rawSt.folderId != null ? String(rawSt.folderId).trim() : '';
+                const rawFolderRef = rawSt.folder != null ? String(rawSt.folder).trim() : '';
+                let fid = '';
+                if (rawFid && importedFolderIdMap.has(rawFid)) fid = importedFolderIdMap.get(rawFid);
+                else if (rawFid && state.styleFolders.some(x => x.id === rawFid)) fid = rawFid;
+                else if (rawFolderRef && importedFolderIdMap.has(rawFolderRef)) fid = importedFolderIdMap.get(rawFolderRef);
+                else if (rawFolderRef && importedFolderIdMap.has(rawFolderRef.toLowerCase())) fid = importedFolderIdMap.get(rawFolderRef.toLowerCase());
+                else if (rawFolderRef && state.styleFolders.some(x => x.id === rawFolderRef)) fid = rawFolderRef;
+                else if (rawFolderRef) {
+                  const byName = state.styleFolders.find(x => x.name.toLowerCase() === rawFolderRef.toLowerCase());
+                  fid = byName ? byName.id : ensureFolder(rawFolderRef);
+                } else {
+                  fid = getFallbackFolder();
+                }
                 state.styles.push(mapImportedStyle(rawSt, fid, ++count));
               });
+              // Never leave empty wrapper folders behind from this import
+              if (newlyCreatedFolderIds.length) {
+                state.styleFolders = state.styleFolders.filter(fl =>
+                  !newlyCreatedFolderIds.includes(fl.id) || state.styles.some(st => st.folderId === fl.id)
+                );
+              }
             }
             if (state.styleFolders.length) {
               const latestWithStyles = [...state.styleFolders].reverse().find(fl => state.styles.some(st => st.folderId === fl.id));
-              if (latestWithStyles) state.activeStyleFolderId = latestWithStyles.id;
+              if (latestWithStyles) {
+                state.activeStyleFolderId = latestWithStyles.id;
+                rebindScriptLinesToActiveFolder();
+              }
             }
             saveStylesToStorage(); renderStylesUI();
             showToast(`Se importaron ${count} estilos correctamente (alineación centrada normalizada).`, 'success');
